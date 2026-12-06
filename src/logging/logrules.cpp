@@ -20,6 +20,7 @@ const std::vector<Group> &groups() {
         {"tci", "TCI server", {"qk4.tci", "qk4.tci.ws"}},
         {"dxcluster", "DX cluster", {"qk4.dxcluster"}},
         {"kpa1500", "KPA1500", {"qk4.kpa1500", "qk4.kpa1500.ui"}},
+        {"wrl", "World Radio League", {"qk4.wrl"}},
         {"spectrum", "Spectrum", {"qk4.spectrum", "qk4.spectrum.render", "qk4.spectrum.minipan"}},
     };
     return table;

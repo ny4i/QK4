@@ -7,6 +7,7 @@
 #include "settings/radiosettings.h"
 #include "ui/pages/displaypage.h"
 #include "ui/pages/dxclusterpage.h"
+#include "ui/pages/externalloggerspage.h"
 #include "ui/pages/optionspagelayout.h"
 #include "ui/pages/stationpage.h"
 #include "ui/styling/k4styles.h"
@@ -101,6 +102,7 @@ private slots:
         QTest::newRow("Station") << 0;
         QTest::newRow("Display") << 1;
         QTest::newRow("DX Cluster") << 2;
+        QTest::newRow("External Loggers") << 3;
     }
 
     void pagesFitTheNarrowestDialog() {
@@ -111,8 +113,10 @@ private slots:
             page = new StationPage();
         else if (which == 1)
             page = new DisplayPage();
-        else
+        else if (which == 2)
             page = new DxClusterPage(&controller);
+        else
+            page = new ExternalLoggersPage();
 
         std::unique_ptr<QScrollArea> scroll(OptionsPageLayout::wrapInScrollArea(page, nullptr));
         scroll->resize(narrowestPageWidth(), D::OptionsDialogMinHeight);

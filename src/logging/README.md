@@ -99,6 +99,7 @@ category that no rule or Options switch can address. The same test enforces it.
 | `qk4.dxcluster` | `lcDxCluster` | DX cluster clients | `net.dxcluster` |
 | `qk4.kpa1500` | `lcKpa1500` | KPA1500 client | `net.kpa` |
 | `qk4.kpa1500.ui` | `lcKpa1500Ui` | KPA1500 UI controller | `qk4.kpa1500` |
+| `qk4.wrl` | `lcWrl` | World Radio League logging: HTTP status and outcome per request, never the key | new |
 | `qk4.spectrum` | `lcSpectrum` | SpectrumController | `qk4.spectrum` |
 | `qk4.spectrum.render` | `lcSpectrumRender` | panadapter renderer | `qk4.dsp` |
 | `qk4.spectrum.minipan` | `lcSpectrumMiniPan` | mini-pan renderer | `dsp.minipan` |

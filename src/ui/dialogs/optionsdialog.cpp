@@ -12,6 +12,7 @@
 #include "ui/pages/optionspagelayout.h"
 #include "ui/pages/dxclusterpage.h"
 #include "ui/pages/diagnosticspage.h"
+#include "ui/pages/externalloggerspage.h"
 #include "ui/styling/k4constants.h"
 #include "ui/styling/k4styles.h"
 #include "controllers/audiocontroller.h"
@@ -58,6 +59,7 @@ void OptionsDialog::setupUi() {
     m_tabList->addItem("K-Pod");
     m_tabList->addItem("KPA1500");
     m_tabList->addItem("DX Cluster");
+    m_tabList->addItem("External Loggers");
     m_tabList->addItem("Diagnostics");
     m_tabList->setCurrentRow(0);
 
@@ -144,6 +146,10 @@ void OptionsDialog::ensurePageCreated(int index) {
     case PageDxCluster:
         m_dxClusterPage = new DxClusterPage(m_dxClusterController, this);
         page = m_dxClusterPage;
+        break;
+    case PageExternalLoggers:
+        m_externalLoggersPage = new ExternalLoggersPage(this);
+        page = m_externalLoggersPage;
         break;
     case PageDiagnostics:
         m_diagnosticsPage = new DiagnosticsPage(this);

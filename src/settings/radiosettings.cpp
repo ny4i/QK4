@@ -389,6 +389,56 @@ void RadioSettings::setQth(const QString &qth) {
     m_settings.sync();
 }
 
+bool RadioSettings::wrlEnabled() const {
+    return m_settings.value("externalLoggers/wrl/enabled", false).toBool();
+}
+
+void RadioSettings::setWrlEnabled(bool enabled) {
+    if (wrlEnabled() != enabled) {
+        m_settings.setValue("externalLoggers/wrl/enabled", enabled);
+        m_settings.sync();
+        emit wrlSettingsChanged();
+    }
+}
+
+QString RadioSettings::wrlApiKey() const {
+    return deobfuscatePassword(m_settings.value("externalLoggers/wrl/apiKey").toString());
+}
+
+void RadioSettings::setWrlApiKey(const QString &apiKey) {
+    const QString key = apiKey.trimmed();
+    if (wrlApiKey() == key)
+        return;
+    Logging::registerSecret(key);
+    m_settings.setValue("externalLoggers/wrl/apiKey", obfuscatePassword(key));
+    // A logbook id belongs to the account the old key opened. Another key must pick again.
+    m_settings.remove("externalLoggers/wrl/logbookId");
+    m_settings.remove("externalLoggers/wrl/logbookName");
+    m_settings.sync();
+    emit wrlSettingsChanged();
+}
+
+QString RadioSettings::wrlLogbookId() const {
+    return m_settings.value("externalLoggers/wrl/logbookId").toString();
+}
+
+QString RadioSettings::wrlLogbookName() const {
+    return m_settings.value("externalLoggers/wrl/logbookName").toString();
+}
+
+void RadioSettings::setWrlLogbook(const QString &id, const QString &name) {
+    if (wrlLogbookId() == id && wrlLogbookName() == name)
+        return;
+    m_settings.setValue("externalLoggers/wrl/logbookId", id);
+    m_settings.setValue("externalLoggers/wrl/logbookName", name);
+    m_settings.sync();
+    emit wrlSettingsChanged();
+}
+
+bool RadioSettings::wrlReady() const {
+    return wrlEnabled() && !wrlApiKey().isEmpty();
+}
+
 bool RadioSettings::bandPlanOverlayEnabled() const {
     return m_settings.value("station/bandPlanOverlay", false).toBool();
 }
@@ -923,6 +973,7 @@ DxClusterEntry RadioSettings::sanitized(DxClusterEntry entry) {
 }
 
 void RadioSettings::load() {
+    Logging::registerSecret(wrlApiKey());
     int count = m_settings.beginReadArray("radios");
     m_radios.clear();
     for (int i = 0; i < count; ++i) {

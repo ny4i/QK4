@@ -168,6 +168,8 @@ set(SOURCES
     src/network/kpa1500client.cpp
     src/network/kpa1500antennas.cpp
     src/network/dxclusterclient.cpp
+    src/network/wrlprotocol.cpp
+    src/network/wrlclient.cpp
     src/network/catserver.cpp
     src/network/catframes.cpp
     src/network/cwmacro.cpp
@@ -240,6 +242,7 @@ set(SOURCES
     src/ui/widgets/togglegroupwidget.cpp
     src/ui/popups/displaypopupwidget.cpp
     src/ui/dialogs/optionsdialog.cpp
+    src/ui/dialogs/wrllogdialog.cpp
     src/ui/pages/aboutpage.cpp
     src/ui/pages/stationpage.cpp
     src/ui/pages/displaypage.cpp
@@ -251,6 +254,7 @@ set(SOURCES
     src/ui/pages/kpodpage.cpp
     src/ui/pages/kpa1500page.cpp
     src/ui/pages/dxclusterpage.cpp
+    src/ui/pages/externalloggerspage.cpp
     src/ui/pages/diagnosticspage.cpp
     src/ui/pages/optionspagelayout.cpp
     src/ui/overlays/dxspotoverlay.cpp
@@ -362,6 +366,8 @@ set(HEADERS
     src/network/networkmetrics.h
     src/network/kpa1500client.h
     src/network/dxclusterclient.h
+    src/network/wrlprotocol.h
+    src/network/wrlclient.h
     src/network/catserver.h
     src/network/catframes.h
     src/network/catpushbroadcaster.h
@@ -418,6 +424,7 @@ set(HEADERS
     src/ui/widgets/togglegroupwidget.h
     src/ui/popups/displaypopupwidget.h
     src/ui/dialogs/optionsdialog.h
+    src/ui/dialogs/wrllogdialog.h
     src/ui/pages/aboutpage.h
     src/ui/pages/stationpage.h
     src/ui/pages/displaypage.h
@@ -428,6 +435,7 @@ set(HEADERS
     src/ui/pages/kpodpage.h
     src/ui/pages/kpa1500page.h
     src/ui/pages/dxclusterpage.h
+    src/ui/pages/externalloggerspage.h
     src/ui/pages/diagnosticspage.h
     src/ui/pages/optionspagelayout.h
     src/ui/overlays/dxspotoverlay.h

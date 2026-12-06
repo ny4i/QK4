@@ -26,6 +26,7 @@ class CwKeyerPage;
 class KpodPage;
 class Kpa1500Page;
 class DxClusterPage;
+class ExternalLoggersPage;
 class DiagnosticsPage;
 
 /**
@@ -50,6 +51,7 @@ public:
         PageKpod,
         PageKpa1500,
         PageDxCluster,
+        PageExternalLoggers,
         PageDiagnostics,
         PageCount
     };
@@ -92,6 +94,7 @@ private:
     KpodPage *m_kpodPage = nullptr;
     Kpa1500Page *m_kpa1500Page = nullptr;
     DxClusterPage *m_dxClusterPage = nullptr;
+    ExternalLoggersPage *m_externalLoggersPage = nullptr;
     DiagnosticsPage *m_diagnosticsPage = nullptr;
 };
 

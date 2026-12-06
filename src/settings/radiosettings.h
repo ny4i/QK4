@@ -195,6 +195,18 @@ public:
     int dxClusterSpotFontSize() const;
     void setDxClusterSpotFontSize(int sizePx);
 
+    // External loggers: World Radio League (Options > External Loggers). The API key is stored
+    // obfuscated, like a radio password, and registered with Logging::registerSecret().
+    bool wrlEnabled() const;
+    void setWrlEnabled(bool enabled);
+    QString wrlApiKey() const;
+    void setWrlApiKey(const QString &apiKey); // a different key forgets the chosen logbook
+    QString wrlLogbookId() const;             // empty = the account's default logbook
+    QString wrlLogbookName() const;
+    void setWrlLogbook(const QString &id, const QString &name);
+    // Logging is offered (the Log... button) only when WRL is enabled and has a key.
+    bool wrlReady() const;
+
     // RX EQ Presets (4 slots)
     EqPreset rxEqPreset(int index) const;                  // Get preset 0-3
     void setRxEqPreset(int index, const EqPreset &preset); // Set preset 0-3
@@ -293,6 +305,7 @@ signals:
     void halikeyDitMemoryDelayChanged(int percent);
     void halikeyMuteRadioMonitorChanged(bool mute);
     void dxClusterSettingsChanged();
+    void wrlSettingsChanged();
     void iaruRegionChanged(int region);
     void bandPlanOverlayEnabledChanged(bool enabled);
     void interfaceScaleChanged(int percent);

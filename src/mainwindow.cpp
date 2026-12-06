@@ -28,6 +28,7 @@
 #include "controllers/memorybuttonscontroller.h"
 #include "controllers/popupmanager.h"
 #include "ui/dialogs/optionsdialog.h"
+#include "ui/dialogs/wrllogdialog.h"
 #include "ui/widgets/notificationwidget.h"
 #include "ui/widgets/vforowwidget.h"
 #include "ui/widgets/filterindicatorwidget.h"
@@ -767,6 +768,14 @@ void MainWindow::setupUi() {
     connect(m_bottomMenuBar, &BottomMenuBar::mainRxClicked, this, &MainWindow::toggleMainRxPopup);
     connect(m_bottomMenuBar, &BottomMenuBar::subRxClicked, this, &MainWindow::toggleSubRxPopup);
     connect(m_bottomMenuBar, &BottomMenuBar::txClicked, this, &MainWindow::toggleTxPopup);
+
+    // Log... (World Radio League): offered only while it is enabled and has a key. The dialog is
+    // modal, deletes itself when closed, and reads the radio when it opens.
+    m_sideControlPanel->setLogVisible(RadioSettings::instance()->wrlReady());
+    connect(RadioSettings::instance(), &RadioSettings::wrlSettingsChanged, this,
+            [this]() { m_sideControlPanel->setLogVisible(RadioSettings::instance()->wrlReady()); });
+    connect(m_sideControlPanel, &SideControlPanel::logClicked, this,
+            [this]() { (new WrlLogDialog(m_radioState, this))->show(); });
 
     // PTT button connections
     connect(m_bottomMenuBar, &BottomMenuBar::pttPressed, this, [this]() {

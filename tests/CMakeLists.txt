@@ -551,6 +551,13 @@ target_include_directories(test_dxcluster PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_dxcluster Qt6::Core Qt6::Network Qt6::Test)
 add_test(NAME DxClusterTests COMMAND test_dxcluster)
 
+# World Radio League: contact JSON body and reply decoding (QtCore only, no network).
+add_executable(test_wrlprotocol test_wrlprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp)
+target_include_directories(test_wrlprotocol PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_wrlprotocol Qt6::Core Qt6::Test)
+add_test(NAME WrlProtocolTests COMMAND test_wrlprotocol)
+
 # DxClusterController: live connections stay matched to the saved list when an entry is removed.
 add_executable(test_dxclustercontroller test_dxclustercontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/controllers/dxclustercontroller.cpp)
@@ -887,6 +894,9 @@ add_executable(test_optionspagelayout test_optionspagelayout.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/stationpage.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/displaypage.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/dxclusterpage.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/interfacescale.cpp
     ${CMAKE_SOURCE_DIR}/src/controllers/dxclustercontroller.cpp)
 target_link_libraries(test_optionspagelayout qk4_test_widgets qk4_test_common)

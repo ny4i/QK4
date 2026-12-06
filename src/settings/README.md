@@ -36,3 +36,5 @@ WHY it names `defaultFormat()` instead of using the two-argument constructor: Qt
 ## Security note
 
 Passwords are obfuscated (not encrypted) via the `obfuscatePassword` / `deobfuscatePassword` helpers. Good enough to keep them out of clear-text scanning on disk; not a defense against a determined attacker. If that matters to you, use OS keychain APIs instead.
+
+The World Radio League API key (`externalLoggers/wrl/apiKey`) is handled the same way, and is registered with `Logging::registerSecret()` when it loads or changes so a log never shows it. Changing the key forgets the saved logbook, because a logbook id belongs to the account its key opened.
