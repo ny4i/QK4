@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 
 namespace Wrl {
 
@@ -92,6 +93,12 @@ QString uncertainText(const QString &because) {
 
 } // namespace
 
+bool isValidGrid(const QString &grid) {
+    // The spec's own pattern for myGridsquare.
+    static const QRegularExpression pattern(QStringLiteral("^[A-Ra-r]{2}(?:[0-9]{2}(?:[A-Xa-x]{2}(?:[0-9]{2})?)?)?$"));
+    return pattern.match(grid).hasMatch();
+}
+
 QString limitNotes(const QString &text) {
     int codePoints = 0;
     int i = 0;
@@ -137,6 +144,9 @@ QByteArray contactBody(const Contact &contact, const QString &logbookId, QString
     const QString station = contact.stationCall.trimmed().toUpper();
     if (!station.isEmpty())
         body.insert(QStringLiteral("stationCallsign"), station);
+    const QString grid = contact.myGrid.trimmed();
+    if (isValidGrid(grid))
+        body.insert(QStringLiteral("myGridsquare"), grid);
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 

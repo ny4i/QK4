@@ -11,8 +11,16 @@ void BottomMenuBar::setupUi() {
     setFixedHeight(K4Styles::Dimensions::MenuBarHeight);
 
     auto *layout = new QHBoxLayout(this);
-    layout->setContentsMargins(0, K4Styles::Dimensions::MenuBarMarginV, 10, K4Styles::Dimensions::MenuBarMarginV);
+    // WHY 4 on the left: the content column above has a 4 px margin, so the bar's first key (LOG)
+    // lines up with the waterfall's left edge.
+    layout->setContentsMargins(4, K4Styles::Dimensions::MenuBarMarginV, 10, K4Styles::Dimensions::MenuBarMarginV);
     layout->setSpacing(10); // Equal spacing between all buttons
+
+    // LOG (external logger) at the left edge, hidden until a logger is enabled (setLogVisible). A
+    // hidden key takes no room, so the bar is unchanged for an operator without a logger.
+    m_logBtn = createMenuButton("LOG");
+    m_logBtn->setVisible(false);
+    layout->addWidget(m_logBtn);
 
     // Add stretch before buttons to center them
     layout->addStretch();
@@ -44,6 +52,7 @@ void BottomMenuBar::setupUi() {
     layout->addWidget(m_pttBtn);
 
     // ===== Connect Signals =====
+    connect(m_logBtn, &QPushButton::clicked, this, &BottomMenuBar::logClicked);
     connect(m_menuBtn, &QPushButton::clicked, this, &BottomMenuBar::menuClicked);
     connect(m_fnBtn, &QPushButton::clicked, this, &BottomMenuBar::fnClicked);
     connect(m_displayBtn, &QPushButton::clicked, this, &BottomMenuBar::displayClicked);
@@ -75,6 +84,10 @@ QPushButton *BottomMenuBar::createMenuButton(const QString &text) {
     btn->setCursor(Qt::PointingHandCursor);
     btn->setStyleSheet(K4Styles::menuBarButtonSelectable());
     return btn;
+}
+
+void BottomMenuBar::setLogVisible(bool visible) {
+    m_logBtn->setVisible(visible);
 }
 
 void BottomMenuBar::setMenuActive(bool active) {

@@ -77,6 +77,34 @@ private slots:
         QCOMPARE(body.value("stationCallsign").toString(), QString("K5XYZ"));
     }
 
+    void gridFollowsWrlsPattern_data() {
+        QTest::addColumn<QString>("grid");
+        QTest::addColumn<bool>("valid");
+        QTest::newRow("2") << "FN" << true;
+        QTest::newRow("4") << "EM12" << true;
+        QTest::newRow("6 lower") << "FN31pr" << true;
+        QTest::newRow("8") << "FN31pr45" << true;
+        QTest::newRow("empty") << "" << false;
+        QTest::newRow("3") << "EM1" << false;
+        QTest::newRow("field past R") << "SZ12" << false;
+        QTest::newRow("subsquare past X") << "FN31py" << false;
+        QTest::newRow("trailing text") << "EM12 home" << false;
+    }
+    void gridFollowsWrlsPattern() {
+        QFETCH(QString, grid);
+        QFETCH(bool, valid);
+        QCOMPARE(isValidGrid(grid), valid);
+    }
+
+    void bodySendsMyGridOnlyWhenValid() {
+        Contact c = sampleContact();
+        c.myGrid = " EM12kx ";
+        QCOMPARE(bodyOf(c).value("myGridsquare").toString(), QString("EM12kx"));
+        c.myGrid = "EM1";
+        QVERIFY(!bodyOf(c).contains("myGridsquare")); // left out, the contact still goes
+        QVERIFY(!bodyOf(c).value("call").toString().isEmpty());
+    }
+
     void bodyTimeIsUtcWhateverTheZone() {
         Contact c = sampleContact();
         c.utc = QDateTime(QDate(2026, 8, 5), QTime(16, 35, 12), QTimeZone::fromSecondsAheadOfUtc(2 * 3600));

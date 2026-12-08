@@ -414,6 +414,8 @@ void RadioSettings::setWrlApiKey(const QString &apiKey) {
     // A logbook id belongs to the account the old key opened. Another key must pick again.
     m_settings.remove("externalLoggers/wrl/logbookId");
     m_settings.remove("externalLoggers/wrl/logbookName");
+    m_settings.remove("externalLoggers/wrl/logbookIds");
+    m_settings.remove("externalLoggers/wrl/logbookNames");
     m_settings.sync();
     emit wrlSettingsChanged();
 }
@@ -433,6 +435,27 @@ void RadioSettings::setWrlLogbook(const QString &id, const QString &name) {
     m_settings.setValue("externalLoggers/wrl/logbookName", name);
     m_settings.sync();
     emit wrlSettingsChanged();
+}
+
+QVector<Wrl::Logbook> RadioSettings::wrlLogbooks() const {
+    const QStringList ids = m_settings.value("externalLoggers/wrl/logbookIds").toStringList();
+    const QStringList names = m_settings.value("externalLoggers/wrl/logbookNames").toStringList();
+    QVector<Wrl::Logbook> logbooks;
+    for (int i = 0; i < ids.size(); ++i)
+        logbooks.append({ids.at(i), i < names.size() ? names.at(i) : QString()});
+    return logbooks;
+}
+
+void RadioSettings::setWrlLogbooks(const QVector<Wrl::Logbook> &logbooks) {
+    QStringList ids;
+    QStringList names;
+    for (const Wrl::Logbook &book : logbooks) {
+        ids.append(book.id);
+        names.append(book.name);
+    }
+    m_settings.setValue("externalLoggers/wrl/logbookIds", ids);
+    m_settings.setValue("externalLoggers/wrl/logbookNames", names);
+    m_settings.sync();
 }
 
 bool RadioSettings::wrlReady() const {

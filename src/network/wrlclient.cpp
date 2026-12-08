@@ -4,7 +4,10 @@
 
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QTimer>
 #include <QUrl>
+
+#include <algorithm>
 
 namespace {
 
@@ -13,6 +16,7 @@ constexpr int kTransferTimeoutMs = 10000;
 // A logbook list is paged at 100. No account has 2000; a server that never stops paging must not
 // keep the Validate button spinning.
 constexpr int kMaxLogbookPages = 20;
+constexpr int kStallProbeMs = 10;
 
 // A failure that happened before any of the request could have reached WRL, so a retry cannot
 // double-post. Everything else (timeout, dropped connection) may have arrived.
@@ -31,7 +35,34 @@ bool nothingSent(QNetworkReply::NetworkError error) {
 
 } // namespace
 
-WrlClient::WrlClient(QObject *parent) : QObject(parent), m_network(this) {}
+WrlClient::WrlClient(QObject *parent) : QObject(parent), m_network(this), m_stallProbe(new QTimer(this)) {
+    m_stallProbe->setTimerType(Qt::PreciseTimer);
+    m_stallProbe->setInterval(kStallProbeMs);
+    connect(m_stallProbe, &QTimer::timeout, this, &WrlClient::onStallProbe);
+}
+
+void WrlClient::startStallProbe() {
+    if (!lcWrl().isDebugEnabled())
+        return;
+    m_worstLagMs = 0;
+    m_roundTrip.start();
+    m_sinceProbe.start();
+    m_stallProbe->start();
+}
+
+void WrlClient::onStallProbe() {
+    // How much later than asked this tick arrived: time the main thread spent on something else.
+    const qint64 lag = m_sinceProbe.restart() - kStallProbeMs;
+    m_worstLagMs = std::max(m_worstLagMs, lag);
+}
+
+void WrlClient::finishStallProbe(const char *what) {
+    if (!m_stallProbe->isActive())
+        return;
+    m_stallProbe->stop();
+    qCDebug(lcWrl) << what << "round trip" << m_roundTrip.elapsed() << "ms; worst main-thread delay while waiting"
+                   << m_worstLagMs << "ms";
+}
 
 QNetworkRequest WrlClient::makeRequest(const QString &path) const {
     QNetworkRequest request{QUrl(kBaseUrl + path)};
@@ -45,12 +76,22 @@ QNetworkRequest WrlClient::makeRequest(const QString &path) const {
     return request;
 }
 
+// get() and post() report how long handing the request to Qt took on the main thread: if DNS or
+// the TLS handshake ever ran here instead of on Qt's network thread, this is where it would show.
 QNetworkReply *WrlClient::get(const QString &path) {
-    return m_network.get(makeRequest(path));
+    QElapsedTimer handOff;
+    handOff.start();
+    QNetworkReply *reply = m_network.get(makeRequest(path));
+    qCDebug(lcWrl) << "GET handed to Qt in" << handOff.nsecsElapsed() / 1000 << "us";
+    return reply;
 }
 
 QNetworkReply *WrlClient::post(const QString &path, const QByteArray &body) {
-    return m_network.post(makeRequest(path), body);
+    QElapsedTimer handOff;
+    handOff.start();
+    QNetworkReply *reply = m_network.post(makeRequest(path), body);
+    qCDebug(lcWrl) << "POST handed to Qt in" << handOff.nsecsElapsed() / 1000 << "us";
+    return reply;
 }
 
 void WrlClient::validate(const QString &apiKey) {
@@ -65,6 +106,7 @@ void WrlClient::validate(const QString &apiKey) {
     m_apiKey = apiKey.trimmed();
     m_books.clear();
     m_pages = 0;
+    startStallProbe();
     m_reply = get(QStringLiteral("/me"));
     connect(m_reply, &QNetworkReply::finished, this, &WrlClient::onMeFinished);
 }
@@ -79,6 +121,7 @@ void WrlClient::fetchLogbookPage(const QString &cursor) {
 }
 
 void WrlClient::finishValidation(bool ok, const QString &message) {
+    finishStallProbe("Validate");
     const QVector<Wrl::Logbook> books = ok ? m_books : QVector<Wrl::Logbook>();
     m_apiKey.clear();
     m_books.clear();
@@ -155,6 +198,7 @@ void WrlClient::submit(const QString &apiKey, const QString &logbookId, const Wr
         return;
     }
     m_apiKey = apiKey.trimmed();
+    startStallProbe();
     m_reply = post(QStringLiteral("/contacts"), body);
     connect(m_reply, &QNetworkReply::finished, this, &WrlClient::onContactFinished);
 }
@@ -175,5 +219,6 @@ void WrlClient::onContactFinished() {
     qCInfo(lcWrl) << "POST /contacts -> HTTP" << status << "outcome" << static_cast<int>(result.outcome) << "code"
                   << result.code;
     m_apiKey.clear();
+    finishStallProbe("Submit");
     emit submitted(result);
 }

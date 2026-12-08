@@ -10,6 +10,7 @@
 #include <QVector>
 
 #include "network/protocol.h"
+#include "network/wrlprotocol.h"
 
 // Macro entry for programmable function keys
 struct MacroEntry {
@@ -204,6 +205,8 @@ public:
     QString wrlLogbookId() const;             // empty = the account's default logbook
     QString wrlLogbookName() const;
     void setWrlLogbook(const QString &id, const QString &name);
+    QVector<Wrl::Logbook> wrlLogbooks() const; // the account's logbooks as the last Validate listed them
+    void setWrlLogbooks(const QVector<Wrl::Logbook> &logbooks);
     // Logging is offered (the Log... button) only when WRL is enabled and has a key.
     bool wrlReady() const;
 

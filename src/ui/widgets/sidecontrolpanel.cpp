@@ -275,17 +275,6 @@ void SideControlPanel::setupUi() {
     iconRow->addStretch();
     layout->addLayout(iconRow);
 
-    // Log... (external logger) under the icons. Hidden until a logger is enabled (setLogVisible).
-    // WHY no addGap before it: a gap item stays when its button is hidden, and nothing may change
-    // for an operator without a logger. The layout's own item spacing separates it from the icons.
-    m_logBtn = new QPushButton("Log...", this);
-    m_logBtn->setStyleSheet(K4Styles::compactButton());
-    m_logBtn->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_logBtn->setFixedHeight(K4Styles::Dimensions::SideCompactButtonHeight);
-    m_logBtn->setCursor(Qt::PointingHandCursor);
-    m_logBtn->setVisible(false);
-    layout->addWidget(m_logBtn);
-
     // The version on one line of its own under the icons. WHY not beside them: the 46 px left of
     // the icons cannot hold even "V0.8.0-beta.1" at the 10 px floor, and stacking it there made a
     // tester build ("development-262ba2b-0.8.1-rc1") four clipped lines. The row costs the panel one
@@ -306,7 +295,6 @@ void SideControlPanel::setupUi() {
     // Connect icon button signals
     connect(m_helpBtn, &QPushButton::clicked, this, &SideControlPanel::helpClicked);
     connect(m_connectBtn, &QPushButton::clicked, this, &SideControlPanel::connectClicked);
-    connect(m_logBtn, &QPushButton::clicked, this, &SideControlPanel::logClicked);
 
     // ===== Connect Group 1 signals (WPM/PWR) =====
     connect(m_wpmBtn, &DualControlButton::becameActive, this, &SideControlPanel::onWpmBecameActive);
@@ -700,10 +688,6 @@ void SideControlPanel::resetToDefaults() {
     setSwr(1.0);
     setVoltage(0);
     setCurrent(0);
-}
-
-void SideControlPanel::setLogVisible(bool visible) {
-    m_logBtn->setVisible(visible);
 }
 
 void SideControlPanel::setServerManagerActive(bool active) {

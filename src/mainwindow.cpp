@@ -769,13 +769,33 @@ void MainWindow::setupUi() {
     connect(m_bottomMenuBar, &BottomMenuBar::subRxClicked, this, &MainWindow::toggleSubRxPopup);
     connect(m_bottomMenuBar, &BottomMenuBar::txClicked, this, &MainWindow::toggleTxPopup);
 
-    // Log... (World Radio League): offered only while it is enabled and has a key. The dialog is
-    // modal, deletes itself when closed, and reads the radio when it opens.
-    m_sideControlPanel->setLogVisible(RadioSettings::instance()->wrlReady());
+    // LOG (World Radio League): offered only while it is enabled and has a key. The dialog is not
+    // modal and deletes itself when closed; while one is open, LOG brings it forward instead of
+    // opening a second.
+    m_bottomMenuBar->setLogVisible(RadioSettings::instance()->wrlReady());
     connect(RadioSettings::instance(), &RadioSettings::wrlSettingsChanged, this,
-            [this]() { m_sideControlPanel->setLogVisible(RadioSettings::instance()->wrlReady()); });
-    connect(m_sideControlPanel, &SideControlPanel::logClicked, this,
-            [this]() { (new WrlLogDialog(m_radioState, this))->show(); });
+            [this]() { m_bottomMenuBar->setLogVisible(RadioSettings::instance()->wrlReady()); });
+    connect(m_bottomMenuBar, &BottomMenuBar::logClicked, this, [this]() {
+        if (!m_wrlLogDialog) {
+            m_wrlLogDialog = new WrlLogDialog(m_radioState, m_wrlDataMode, this);
+            connect(m_wrlLogDialog, &WrlLogDialog::dataModeSubmitted, this,
+                    [this](const QString &mode) { m_wrlDataMode = mode; });
+            m_wrlLogDialog->show();
+        }
+        m_wrlLogDialog->raise();
+        m_wrlLogDialog->activateWindow();
+    });
+    // The remembered data mode lasts only while the radio stays in DATA, in an open dialog too.
+    const auto forgetDataModeOutsideData = [this]() {
+        if (WrlLogDialog::isDataMode(WrlLogDialog::transmitMode(m_radioState)))
+            return;
+        m_wrlDataMode.clear();
+        if (m_wrlLogDialog)
+            m_wrlLogDialog->setRememberedDataMode(QString());
+    };
+    connect(m_radioState, &RadioState::modeChanged, this, forgetDataModeOutsideData);
+    connect(m_radioState, &RadioState::modeBChanged, this, forgetDataModeOutsideData);
+    connect(m_radioState, &RadioState::splitChanged, this, forgetDataModeOutsideData);
 
     // PTT button connections
     connect(m_bottomMenuBar, &BottomMenuBar::pttPressed, this, [this]() {

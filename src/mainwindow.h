@@ -3,6 +3,7 @@
 
 #include <QMainWindow>
 #include <QLabel>
+#include <QPointer>
 #include "controllers/connectioncontroller.h"
 #include "settings/radiosettings.h"
 #include "models/radiostate.h"
@@ -38,6 +39,7 @@ class CwController;
 class DevicePttController;
 class DxClusterController;
 class KPA1500UiController;
+class WrlLogDialog;
 class CatServer;
 class TciController;
 class OptionsDialog;
@@ -122,6 +124,10 @@ private:
 
     ConnectionController *m_connectionController = nullptr;
     RadioState *m_radioState = nullptr;
+    // WRL Log...: the data mode last submitted (FT4, JS8...), offered again until the radio leaves
+    // DATA. Session only, never saved.
+    QString m_wrlDataMode;
+    QPointer<WrlLogDialog> m_wrlLogDialog; // the one open LOG dialog, null when closed
 
     // Audio controller owns AudioEngine, Opus codecs, audio thread, and PTT state
     AudioController *m_audioController = nullptr;

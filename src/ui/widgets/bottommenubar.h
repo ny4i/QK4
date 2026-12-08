@@ -38,7 +38,11 @@ public slots:
     // TransmitController::engage()'s return value; the widget must not assume it did.
     void setPttLatched(bool latched);
 
+    // Show or hide LOG at the bar's left edge (an external logger is enabled). Hidden by default.
+    void setLogVisible(bool visible);
+
 signals:
+    void logClicked(); // LOG: open the external logger's dialog
     void menuClicked();
     void fnClicked();
     void displayClicked();
@@ -61,6 +65,7 @@ private:
     QPushButton *createMenuButton(const QString &text);
 
     // Menu buttons
+    QPushButton *m_logBtn = nullptr;
     QPushButton *m_menuBtn;
     QPushButton *m_fnBtn;
     QPushButton *m_displayBtn;

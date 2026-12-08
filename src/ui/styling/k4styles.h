@@ -345,8 +345,11 @@ QString labelTextBold(const QString &color, int sizePx);
 /// Full combo box styling (dark bg, arrow, item view)
 const QString &comboBox();
 
-/// Full line edit styling (dark bg, focus border)
+/// Full line edit styling (dark bg, focus border, grey text while disabled)
 const QString &lineEdit();
+
+/// The same look for a QPlainTextEdit (a multi-line note)
+const QString &plainTextEdit();
 
 /// Full spin box styling (dark bg, focus border, drawn step arrows)
 const QString &spinBox();
@@ -354,7 +357,8 @@ const QString &spinBox();
 /// Checkbox with indicator sizing (enabled)
 const QString &checkBox();
 
-/// Small action button (padding 6px 12px)
+/// Small action button (padding 6px 12px). Grey text while disabled; amber bold while
+/// setSelected() (the suggested next step, e.g. New after a contact is logged).
 const QString &actionButtonSmall();
 
 } // namespace Dialog

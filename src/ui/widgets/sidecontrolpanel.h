@@ -69,9 +69,6 @@ public:
     // Highlight the globe (Connect) icon while the Server Manager dialog is open.
     void setServerManagerActive(bool active);
 
-    // Show or hide the Log... button under the icons (an external logger is enabled). Hidden by default.
-    void setLogVisible(bool visible);
-
     // Reset all displayed values (knobs, readings) to idle state on K4
     // disconnect so stale data doesn't linger on-screen.
     void resetToDefaults();
@@ -91,7 +88,6 @@ signals:
     // Icon button signals
     void helpClicked();
     void connectClicked();
-    void logClicked(); // Log... under the icons
 
     // TX Function button signals (left-click = primary, right-click = secondary)
     void tuneClicked();    // TUNE - SW16;
@@ -221,7 +217,6 @@ private:
     // Icon buttons (at bottom of panel)
     QPushButton *m_helpBtn;
     QPushButton *m_connectBtn;
-    QPushButton *m_logBtn = nullptr;
     QLabel *m_versionLabel = nullptr; // QK4 version, one line under the icons (null without a version)
 
     // TX Function buttons (2x3 grid)

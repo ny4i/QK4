@@ -31,7 +31,12 @@ struct Contact {
     QString mode;
     QDateTime utc;
     QString stationCall; // empty: WRL uses the account's callsign
+    QString myGrid;      // sent as myGridsquare only when isValidGrid()
 };
+
+/// True for a Maidenhead locator WRL accepts: 2, 4, 6 or 8 characters (spec pattern for
+/// myGridsquare). An invalid one would make WRL refuse the whole contact, so it is left out instead.
+bool isValidGrid(const QString &grid);
 
 /// Cuts @p text to at most kNotesMax code points, never between the halves of a surrogate pair.
 QString limitNotes(const QString &text);

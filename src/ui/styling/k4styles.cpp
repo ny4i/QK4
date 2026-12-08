@@ -712,6 +712,7 @@ const QString &comboBox() {
         QString("QComboBox { background-color: %1; color: %2; border: 1px solid %3; "
                 "           padding: %6px; font-size: %5px; border-radius: %7px; }"
                 "QComboBox:focus { border-color: %4; }"
+                "QComboBox:disabled { color: %8; }"
                 "QComboBox::drop-down { border: none; width: 20px; }"
                 "QComboBox::down-arrow { image: url(:/icons/arrow-down.svg); width: 10px; height: 6px; }"
                 "QComboBox QAbstractItemView { background-color: %1; color: %2; selection-background-color: %4; "
@@ -719,19 +720,32 @@ const QString &comboBox() {
             .arg(Colors::DarkBackground, Colors::TextPrimary, Colors::DialogBorder, Colors::AccentAmber)
             .arg(Dimensions::FontSizeHeading)
             .arg(Dimensions::PaddingSmall)
-            .arg(Dimensions::SliderBorderRadius);
+            .arg(Dimensions::SliderBorderRadius)
+            .arg(Colors::TextDisabled);
     return s;
 }
 
+// One look for every typed-text field, so a QPlainTextEdit cannot drift from a QLineEdit. Disabled
+// text greys out: without it a read-only field looks exactly like one that takes typing.
+static QString textField(const QString &type) {
+    return QString("%1 { background-color: %2; color: %3; border: 1px solid %4; "
+                   "     padding: %5px; font-size: %6px; border-radius: %7px; }"
+                   "%1:focus { border-color: %8; }"
+                   "%1:disabled { color: %9; }")
+        .arg(type, Colors::DarkBackground, Colors::TextPrimary, Colors::DialogBorder)
+        .arg(Dimensions::PaddingSmall)
+        .arg(Dimensions::FontSizeHeading)
+        .arg(Dimensions::SliderBorderRadius)
+        .arg(Colors::AccentAmber, Colors::TextDisabled);
+}
+
 const QString &lineEdit() {
-    static const QString s =
-        QString("QLineEdit { background-color: %1; color: %2; border: 1px solid %3; "
-                "           padding: %6px; font-size: %5px; border-radius: %7px; }"
-                "QLineEdit:focus { border-color: %4; }")
-            .arg(Colors::DarkBackground, Colors::TextPrimary, Colors::DialogBorder, Colors::AccentAmber)
-            .arg(Dimensions::FontSizeHeading)
-            .arg(Dimensions::PaddingSmall)
-            .arg(Dimensions::SliderBorderRadius);
+    static const QString s = textField(QStringLiteral("QLineEdit"));
+    return s;
+}
+
+const QString &plainTextEdit() {
+    static const QString s = textField(QStringLiteral("QPlainTextEdit"));
     return s;
 }
 
@@ -780,12 +794,17 @@ const QString &checkBox() {
 const QString &actionButtonSmall() {
     static const QString s = QString("QPushButton { background-color: %1; color: %2; border: 1px solid %3; "
                                      "             padding: %6px 12px; font-size: %4px; border-radius: %7px; }"
-                                     "QPushButton:hover { background-color: %5; }")
+                                     "QPushButton:hover { background-color: %5; }"
+                                     "QPushButton:disabled { color: %8; }"
+                                     "%9 { color: %10; border-color: %10; font-weight: bold; }")
                                  .arg(Colors::DarkBackground, Colors::TextPrimary, Colors::DialogBorder)
                                  .arg(Dimensions::FontSizeHeading)
                                  .arg(Colors::GradientBottom)
                                  .arg(Dimensions::PaddingSmall)
-                                 .arg(Dimensions::SliderBorderRadius);
+                                 .arg(Dimensions::SliderBorderRadius)
+                                 .arg(Colors::TextDisabled)
+                                 .arg(whenFlag("QPushButton", SelectedProperty, ""))
+                                 .arg(Colors::AccentAmber);
     return s;
 }
 

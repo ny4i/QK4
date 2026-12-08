@@ -13,6 +13,8 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 const QString kDefaultLogbookText = QStringLiteral("Account default");
 }
@@ -34,7 +36,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     form->addRow(QString(), m_enabledCheck);
     OptionsPageLayout::addFieldHelp(
         form, this,
-        "Adds a Log... button to the left side panel. It sends one contact at a time: the "
+        "Adds a LOG key to the bottom bar. It sends one contact at a time: the "
         "callsign and note you type, with the frequency, mode and UTC time from the radio.");
 
     m_apiKeyEdit = new QLineEdit(this);
@@ -64,11 +66,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
     OptionsPageLayout::fitDeviceCombo(m_logbookCombo);
     OptionsPageLayout::addRow(form, this, "Logbook", m_logbookCombo);
-    // Until Validate lists them, show the saved choice, so the page is honest about what is used.
-    QVector<Wrl::Logbook> saved;
-    if (!settings->wrlLogbookId().isEmpty())
-        saved.append({settings->wrlLogbookId(), settings->wrlLogbookName()});
-    showLogbooks(saved);
+    showLogbooks(settings->wrlLogbooks());
     OptionsPageLayout::addFieldHelp(form, this,
                                     "Validate lists your logbooks. \"Account default\" lets WRL choose; it refuses "
                                     "the contact if you have several logbooks and no default.");
@@ -115,13 +113,16 @@ void ExternalLoggersPage::onValidated(bool ok, const QString &message, const QVe
         setStatus(message, "");
         return;
     }
-    showLogbooks(logbooks);
+    RadioSettings::instance()->setWrlLogbooks(logbooks); // the LOG dialog offers these too
     // A saved logbook that is no longer on the account must not stay selected: WRL would answer
     // NOT_FOUND on every contact.
     const QString savedId = RadioSettings::instance()->wrlLogbookId();
-    if (!savedId.isEmpty() && m_logbookCombo->findData(savedId) < 0) {
+    const bool savedGone = !savedId.isEmpty() && std::none_of(logbooks.cbegin(), logbooks.cend(),
+                                                              [&](const auto &b) { return b.id == savedId; });
+    if (savedGone)
         RadioSettings::instance()->setWrlLogbook(QString(), QString());
-        showLogbooks(logbooks);
+    showLogbooks(logbooks);
+    if (savedGone) {
         setStatus(message + " Your saved logbook is gone from WRL; using the account default.",
                   K4Styles::Dialog::StatusOk);
         return;
@@ -130,10 +131,20 @@ void ExternalLoggersPage::onValidated(bool ok, const QString &message, const QVe
 }
 
 void ExternalLoggersPage::showLogbooks(const QVector<Wrl::Logbook> &logbooks) {
-    m_logbookCombo->clear();
-    m_logbookCombo->addItem(kDefaultLogbookText, QString());
+    fillLogbookCombo(m_logbookCombo, logbooks, RadioSettings::instance()->wrlLogbookId(),
+                     RadioSettings::instance()->wrlLogbookName());
+}
+
+void ExternalLoggersPage::fillLogbookCombo(QComboBox *combo, QVector<Wrl::Logbook> logbooks, const QString &selectedId,
+                                           const QString &selectedName) {
+    const bool listed =
+        std::any_of(logbooks.cbegin(), logbooks.cend(), [&](const auto &b) { return b.id == selectedId; });
+    if (!selectedId.isEmpty() && !listed)
+        logbooks.append({selectedId, selectedName});
+    combo->clear();
+    combo->addItem(kDefaultLogbookText, QString());
     for (const Wrl::Logbook &book : logbooks)
-        m_logbookCombo->addItem(book.name.isEmpty() ? book.id : book.name, book.id);
-    const int index = m_logbookCombo->findData(RadioSettings::instance()->wrlLogbookId());
-    m_logbookCombo->setCurrentIndex(index >= 0 ? index : 0);
+        combo->addItem(book.name.isEmpty() ? book.id : book.name, book.id);
+    const int index = combo->findData(selectedId);
+    combo->setCurrentIndex(index >= 0 ? index : 0);
 }
