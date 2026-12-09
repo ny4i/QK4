@@ -988,3 +988,15 @@ foreach(_t IN LISTS _qk4_dir_targets)
     endif()
 endforeach()
 add_custom_target(qk4_tests DEPENDS ${_qk4_test_targets})
+
+# WRL log dialog: follows the radio until a callsign is typed, then locks and flags a radio that has moved. Offscreen.
+add_executable(test_wrllogdialog test_wrllogdialog.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/dialogs/wrllogdialog.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp)
+target_link_libraries(test_wrllogdialog qk4_test_widgets qk4_test_radiostate qk4_test_common)
+target_include_directories(test_wrllogdialog PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_wrllogdialog Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Test)
+add_test(NAME WrlLogDialogTests COMMAND test_wrllogdialog)
+set_tests_properties(WrlLogDialogTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
