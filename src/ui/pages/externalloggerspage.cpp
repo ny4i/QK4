@@ -59,6 +59,14 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     m_statusLabel = new QLabel(this);
     m_statusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
     m_statusLabel->setWordWrap(true);
+    // WHY: a wrapped label prefers a narrow width, and in this form a Preferred field stays there, so
+    // "API key accepted. N logbook(s) available." broke into lines the row did not grow to hold (seen
+    // on macOS). Expanding takes the field column as helpText() does; editing the existing policy
+    // keeps the height-for-width that wrapping set, which capWidth()'s setSizePolicy(h, v) would drop.
+    QSizePolicy statusPolicy = m_statusLabel->sizePolicy();
+    statusPolicy.setHorizontalPolicy(QSizePolicy::Expanding);
+    m_statusLabel->setSizePolicy(statusPolicy);
+    m_statusLabel->setMaximumWidth(D::OptionsFieldMaxWidth);
     OptionsPageLayout::addRow(form, this, "Status", m_statusLabel);
     setStatus(settings->wrlApiKey().isEmpty() ? "No API key" : "Not checked", K4Styles::Dialog::StatusIdle);
 
