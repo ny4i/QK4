@@ -989,7 +989,7 @@ foreach(_t IN LISTS _qk4_dir_targets)
 endforeach()
 add_custom_target(qk4_tests DEPENDS ${_qk4_test_targets})
 
-# WRL log dialog: follows the radio until a callsign is typed, then locks and flags a radio that has moved. Offscreen.
+# WRL log dialog: always follows the radio; a logged contact empties the form. Offscreen.
 add_executable(test_wrllogdialog test_wrllogdialog.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/dialogs/wrllogdialog.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp

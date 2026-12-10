@@ -3,7 +3,8 @@
 How QK4 sends a contact to World Radio League (WRL), what it deliberately does not do, and how each
 reply is read. Code: `src/network/wrlprotocol.*` (pure), `src/network/wrlclient.*` (transport),
 `src/ui/pages/externalloggerspage.*` (Options), `src/ui/dialogs/wrllogdialog.*` (the dialog),
-`src/ui/widgets/bottommenubar.*` (the bottom bar's LOG key). Tests: `tests/test_wrlprotocol.cpp`.
+`src/ui/widgets/bottommenubar.*` (the bottom bar's LOG key). Tests: `tests/test_wrlprotocol.cpp`,
+`tests/test_wrllogdialog.cpp`.
 
 API spec: <https://api.worldradioleague.com/v1/openapi.json> (version 1.1.0 when this was written).
 
@@ -25,19 +26,18 @@ keep in step. None of that applies here and none of it was ported.
    (`externalLoggers/wrl/logbookIds`/`logbookNames`, forgotten with the key) so the LOG dialog can
    offer it without a network call.
 2. While WRL is enabled and has a key, the bottom bar shows **LOG** at its left end, under the waterfall's left edge, sized like MENU.
-3. LOG opens `WrlLogDialog`. It reads the radio and the clock once, when it opens, and shows
-   what it read. With split on it reads VFO B (the transmit side).
-   Its Logbook box starts on the External Loggers choice; another pick applies to that contact only
-   and changes no setting. A logbook chosen before Validate saved the list is still offered.
+3. LOG opens `WrlLogDialog`. Until Submit it follows the radio and the clock, whether or not a
+   callsign has been typed, so the time WRL gets is the moment of Submit. With split on it reads
+   VFO B (the transmit side). Its Logbook box starts on the External Loggers choice; another pick
+   lasts while the dialog is open and changes no setting. A logbook chosen before Validate saved the
+   list is still offered.
 4. Submit sends the contact. The dialog cannot be closed while the request runs. Once WRL logs it
-   the fields lock; a duplicate logged nothing new, so the fields stay editable.
-   The locked fields grey out (the dialog styles now have a disabled look) and New turns amber
-   bold and becomes the Enter key.
-5. The dialog is not modal: it can stay open while the radio is used. LOG brings an open one
+   the callsign and note are emptied and the marker on the UTC row reads "logged" in green until the
+   callsign field is clicked or typed in.
+5. Any other answer leaves the callsign and note as typed, so another Submit sends the values as
+   they are then.
+6. The dialog is not modal: it can stay open while the radio is used. LOG brings an open one
    forward rather than opening a second (`MainWindow::m_wrlLogDialog`).
-6. **New** starts the next contact without closing: it reads the radio and the clock again, empties
-   the callsign and note, unlocks the fields and keeps the logbook choice. It is refused while a
-   request runs.
 
 ## What is sent
 
@@ -53,7 +53,7 @@ default (the account callsign).
   so and does not send. WRL trusts the frequency over the band if they disagree.
 - **Mode** comes from the radio and is shown, not edited: LSB/USB send `SSB`, CW and CW-R send
   `CW`, FM and AM as is, DATA in FSK-D sends `RTTY`, and DATA in PSK-D sends `PSK31` or `PSK63` by
-  the data rate (DR). To log another mode, change it on the radio and press New. Only DATA-A
+  the data rate (DR). To log another mode, change it on the radio. Only DATA-A
   and AFSK-A leave it open: they carry audio from a program, so only the operator knows what is on
   the air. There, and only there, an editable list (FT8, FT4, FT2, JS8, JTTY, RTTY, PSK31, OLIVIA,
   SSTV) offers the data mode last submitted, or `FT8` when there is none. WRL takes the submode as
@@ -98,8 +98,8 @@ again" is offered only when nothing could have been stored.
 | any other 4xx | Rejected | A sentence chosen by WRL's `error.code`; for `VALIDATION_ERROR` WRL's own message and field. |
 
 Uncertain is never retried by QK4, and Submit stays available because a second press is the
-operator's decision: a WRL duplicate check may catch it (`DUPLICATE_CONTACT` counts as logged), but
-the API documents no idempotency key, so QK4 does not promise one.
+operator's decision. The second send carries a new timestamp, so WRL may store it as a second
+contact: check WRL first. The API documents no idempotency key.
 
 ## Security
 

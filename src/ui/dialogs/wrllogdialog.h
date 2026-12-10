@@ -23,18 +23,10 @@ class WrlClient;
  *        screen. Submit sends one contact. Once WRL acknowledges it that is the end of it:
  *        nothing is kept locally.
  *
- * Live until typed. The timestamp WRL gets is the START of the contact, the moment the operator
- * commits to it by typing the first character of the callsign:
- *  - Live: the window follows the radio and the clock, so an operator who tunes around, listens
- *    and changes band or mode sees the right values. The UTC row says "live".
- *  - Locked: the first character typed in Callsign freezes frequency, band, mode and time as they
- *    are at that moment (the contact may last 30 minutes; it is logged as it began). The UTC row
- *    says "locked". If the radio then leaves that band or mode, the dialog says so and offers
- *    Update, which re-reads the radio and the clock and leaves the call and note alone. Submit
- *    will not send a contact that disagrees with the radio until it is pressed a second time.
- *    Emptying the callsign again makes the window live.
- *  - Done: WRL acknowledged the contact; the fields stay as sent. New starts the next contact.
- * New always empties the typed fields and goes live; the logbook choice is kept.
+ * Always live. The window follows the radio and the clock, typed callsign or not, so the timestamp
+ * WRL gets is the moment Submit is pressed. Once WRL logs the contact the call and note are emptied
+ * (the logbook choice is kept) and the UTC row's marker reads "logged" in green in place of "live",
+ * until the callsign field is clicked or typed in.
  *
  * Not modal: it may stay open while the operator works the radio. MainWindow keeps one at most
  * and raises it when LOG is pressed again. Deletes itself when closed. It cannot be closed while a request is
@@ -56,14 +48,12 @@ public:
     /// MainWindow forgets the data mode when the radio leaves DATA; an open dialog forgets it too.
     void setRememberedDataMode(const QString &mode);
 
-    /// Where the dialog is in a contact: following the radio, frozen at the first typed
-    /// character, or done (acknowledged by WRL).
-    enum class State { Live, Locked, Done };
-    State state() const { return m_state; }
-
 signals:
     /// Submit pressed in DATA-A or AFSK-A, with the mode the operator chose.
     void dataModeSubmitted(const QString &mode);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override; // a click in Callsign puts away "(logged)"
 
 public slots:
     void reject() override; // Esc and the window's close button land here; ignored while sending
@@ -82,29 +72,24 @@ private:
     // combo back on the remembered mode; otherwise the operator's pick survives (it is only set
     // when the radio has just entered a mode the operator chooses).
     void applyReading(const Reading &reading, bool resetModeChoice);
-    void showTime();                        // the UTC row, with its live / locked / logged marker
-    bool drifted(const Reading &now) const; // the radio left the locked band or mode
+    void showTime();        // the UTC row, with its live / sending / logged marker
+    void showRadioStatus(); // the blocker, or nothing
 
-    void goLive();         // follow the radio and the clock; what New does after clearing
-    void lockContact();    // first typed character: freeze the values as of now
     void onRadioChanged(); // any radio signal that can change frequency, band or mode
-    void onCallEdited(const QString &text);
-    void onUpdateClicked(); // locked, radio moved: take the radio's values, keep call and note
-    void startNewContact(); // New: empty the typed fields, unlock them, go live
-    void checkDrift();      // locked: warn when the radio left the locked band or mode
+    void dismissLogged();  // back to "(live)" once the next contact begins
     void onSubmit();
     void onSubmitted(const Wrl::Result &result);
     void setSending(bool sending);
     void showStatus(const QString &text, const char *state);
 
     WrlClient *m_client = nullptr;
-    QPointer<RadioState> m_radioState; // MainWindow's; followed while live, compared while locked
+    QPointer<RadioState> m_radioState; // MainWindow's
     QString m_rememberedDataMode;      // as MainWindow passed it, then as submitted here
 
-    State m_state = State::Live;
-    QTimer m_clock; // ticks the UTC row while live
+    bool m_showLogged = false; // the last Submit was logged and the next contact has not begun
+    QTimer m_clock;            // ticks the UTC row, except while sending
 
-    // The contact's values: tracked while live, frozen while locked.
+    // The contact's values: read from the radio and clock until Submit.
     qint64 m_freqHz = 0;
     QString m_band;
     QDateTime m_utc;
@@ -112,8 +97,6 @@ private:
     QString m_myGrid;                 // Station page grid; sent only when Wrl::isValidGrid
     QString m_radioModeText;          // the mode as the radio settles it; empty in DATA-A / AFSK-A
     bool m_operatorPicksMode = false; // DATA-A or AFSK-A: the combo is shown and its text sent
-    bool m_drifted = false;           // locked, and the radio is on another band or mode
-    bool m_driftConfirmed = false;    // Submit was pressed once on a drifted contact
 
     QLineEdit *m_callEdit = nullptr;
     QLabel *m_modeLabel = nullptr;       // the radio's mode, when it settles it
@@ -123,10 +106,8 @@ private:
     QLabel *m_freqLabel = nullptr;
     QLabel *m_utcLabel = nullptr;
     QLabel *m_statusLabel = nullptr;
-    QPushButton *m_newBtn = nullptr;
-    QPushButton *m_updateBtn = nullptr; // shown only while locked and the radio has moved
     QPushButton *m_submitBtn = nullptr;
-    QPushButton *m_cancelBtn = nullptr;
+    QPushButton *m_closeBtn = nullptr;
     bool m_sending = false;
 };
 

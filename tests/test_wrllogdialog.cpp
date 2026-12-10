@@ -1,10 +1,11 @@
-// WRL log dialog: live until typed. While no callsign is typed the dialog follows the radio; the
-// first typed character freezes frequency, band, mode and time; a radio that then leaves the band
-// or mode is flagged and Update takes its values without touching the call or note.
+// WRL log dialog: always follows the radio, typed callsign or not; a logged contact empties the call
+// and note and marks the clock row until the next one begins. Nothing here reaches the network: with
+// no API key the client refuses at once, and WRL's answers are injected as the client's signal.
 //
 // Runs offscreen against a sandboxed settings file; it never reads or writes the real preferences.
 
 #include "models/radiostate.h"
+#include "network/wrlclient.h"
 #include "settings/radiosettings.h"
 #include "ui/dialogs/wrllogdialog.h"
 #include <QApplication>
@@ -49,6 +50,14 @@ QLineEdit *callEdit(const WrlLogDialog &dialog) {
     return dialog.findChildren<QLineEdit *>().first();
 }
 
+void answer(const WrlLogDialog &dialog, Wrl::Outcome outcome, bool duplicate = false) {
+    Wrl::Result result;
+    result.duplicate = duplicate;
+    result.outcome = outcome;
+    result.message = QStringLiteral("answer");
+    emit dialog.findChild<WrlClient *>()->submitted(result);
+}
+
 } // namespace
 
 class TestWrlLogDialog : public QObject {
@@ -77,7 +86,6 @@ private slots:
         RadioState radio;
         tune(radio, "FA00014074000;");
         WrlLogDialog dialog(&radio, QString());
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Live);
         QVERIFY(rowValue(dialog, "Frequency").contains("14.074000"));
         QVERIFY(rowValue(dialog, "Frequency").contains("20m"));
         QVERIFY(rowValue(dialog, "UTC").contains("live"));
@@ -86,85 +94,70 @@ private slots:
         tune(radio, "FA00007040000;", "MD3;");
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
         QVERIFY(rowValue(dialog, "Frequency").contains("40m"));
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Live);
     }
 
-    void typingACallLocksIt() {
-        RadioState radio;
-        tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
-        QTest::keyClicks(callEdit(dialog), "K");
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Locked);
-        QVERIFY(rowValue(dialog, "UTC").contains("locked"));
-
-        radio.parseCATCommand("FA00007040000;"); // QSY to 40 m after the call was typed
-        QVERIFY2(rowValue(dialog, "Frequency").contains("14.074000"), "a locked contact must not follow the radio");
-        QVERIFY(button(dialog, "Update")->isVisibleTo(&dialog));
-        QVERIFY(statusText(dialog).contains("7.040000"));
-        QVERIFY(statusText(dialog).contains("14.074000"));
-    }
-
-    void tuningWithinTheLockedBandIsNotAMismatch() {
+    void aTypedCallDoesNotStopItFollowing() {
         RadioState radio;
         tune(radio, "FA00014074000;");
         WrlLogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
-        radio.parseCATCommand("FA00014075000;"); // same band, same mode
-        QVERIFY(!button(dialog, "Update")->isVisibleTo(&dialog));
+        tune(radio, "FA00007040000;", "MD3;");
+        QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
+        QVERIFY(rowValue(dialog, "UTC").contains("live"));
     }
 
-    void aModeChangeOnTheSameBandIsAMismatch() {
-        RadioState radio;
-        tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
-        QTest::keyClicks(callEdit(dialog), "K1ABC");
-        radio.parseCATCommand("MD3;"); // CW
-        QVERIFY(button(dialog, "Update")->isVisibleTo(&dialog));
-
-        radio.parseCATCommand("MD2;"); // back to USB: the warning goes
-        QVERIFY(!button(dialog, "Update")->isVisibleTo(&dialog));
-    }
-
-    void updateTakesTheRadioAndKeepsCallAndNote() {
+    void aLoggedContactClearsAndKeepsReading() {
         RadioState radio;
         tune(radio, "FA00014074000;");
         WrlLogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
         auto *note = dialog.findChild<QPlainTextEdit *>();
         note->setPlainText("first QSO");
+        answer(dialog, Wrl::Outcome::Logged);
+        QVERIFY(callEdit(dialog)->text().isEmpty());
+        QVERIFY(note->toPlainText().isEmpty());
+        QVERIFY(rowValue(dialog, "UTC").contains("logged"));
+        QVERIFY(statusText(dialog).isEmpty());
+        QVERIFY(button(dialog, "Submit")->isEnabled());
         radio.parseCATCommand("FA00007040000;");
-        radio.parseCATCommand("MD3;");
-
-        QTest::mouseClick(button(dialog, "Update"), Qt::LeftButton);
-        QCOMPARE(callEdit(dialog)->text(), QString("K1ABC"));
-        QCOMPARE(note->toPlainText(), QString("first QSO"));
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Locked);
-        QVERIFY(!button(dialog, "Update")->isVisibleTo(&dialog));
     }
 
-    void emptyingTheCallMakesItLiveAgain() {
+    void clickingOrTypingInTheCallPutsAwayLogged() {
         RadioState radio;
         tune(radio, "FA00014074000;");
         WrlLogDialog dialog(&radio, QString());
-        QTest::keyClicks(callEdit(dialog), "K");
-        radio.parseCATCommand("FA00007040000;");
-        QTest::keyClick(callEdit(dialog), Qt::Key_Backspace);
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Live);
-        QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
-        QVERIFY(!button(dialog, "Update")->isVisibleTo(&dialog));
+        answer(dialog, Wrl::Outcome::Logged);
+        QTest::mouseClick(callEdit(dialog), Qt::LeftButton);
+        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+
+        answer(dialog, Wrl::Outcome::Logged);
+        QTest::keyClicks(callEdit(dialog), "W");
+        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+        QCOMPARE(callEdit(dialog)->text(), QString("W"));
     }
 
-    void newEmptiesAndGoesLive() {
+    void anUnloggedAnswerKeepsTheEntry() {
         RadioState radio;
         tune(radio, "FA00014074000;");
         WrlLogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
+        answer(dialog, Wrl::Outcome::Uncertain);
+        answer(dialog, Wrl::Outcome::Logged, true); // duplicate
         radio.parseCATCommand("FA00007040000;");
-        QTest::mouseClick(button(dialog, "New"), Qt::LeftButton);
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Live);
-        QVERIFY(callEdit(dialog)->text().isEmpty());
+        QCOMPARE(callEdit(dialog)->text(), QString("K1ABC"));
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
+        QVERIFY(!rowValue(dialog, "UTC").contains("logged"));
+    }
+
+    void aRefusedSubmitKeepsReading() {
+        RadioState radio;
+        tune(radio, "FA00014074000;");
+        WrlLogDialog dialog(&radio, QString());
+        QTest::keyClicks(callEdit(dialog), "K1ABC");
+        QTest::mouseClick(button(dialog, "Submit"), Qt::LeftButton); // no API key: refused locally
+        QVERIFY(statusText(dialog).contains("API key"));
+        QCOMPARE(callEdit(dialog)->text(), QString("K1ABC"));
     }
 
     void theOperatorsDataModeSurvivesRadioChanges() {
@@ -179,7 +172,6 @@ private slots:
         combo->setCurrentText("FT4");
         radio.parseCATCommand("FA00014080000;"); // the radio moves while the window is live
         QCOMPARE(combo->currentText(), QString("FT4"));
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Live);
     }
 
     void splitReadsTheTransmitSide() {
@@ -202,19 +194,6 @@ private slots:
         QVERIFY(!button(dialog, "Submit")->isEnabled());
         radio.parseCATCommand("FA00014074000;");
         QVERIFY2(button(dialog, "Submit")->isEnabled(), "Submit must come back when the radio is back in a band");
-    }
-
-    void submitOnAMismatchAsksFirst() {
-        RadioState radio;
-        tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
-        QTest::keyClicks(callEdit(dialog), "K1ABC");
-        radio.parseCATCommand("FA00007040000;");
-        QTest::mouseClick(button(dialog, "Submit"), Qt::LeftButton);
-        // Not sent (a request in flight would have disabled Cancel), and the operator is told how to go on.
-        QVERIFY(button(dialog, "Cancel")->isEnabled());
-        QVERIFY(statusText(dialog).contains("Press Submit again"));
-        QCOMPARE(dialog.state(), WrlLogDialog::State::Locked);
     }
 };
 

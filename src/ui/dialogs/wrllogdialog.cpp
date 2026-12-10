@@ -8,7 +8,6 @@
 #include "utils/bandplan.h"
 
 #include <QComboBox>
-#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -98,6 +97,7 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     layout->setSpacing(10);
     auto *form = new QFormLayout();
     form->setLabelAlignment(Qt::AlignRight);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow); // Note ends where Submit does
     layout->addLayout(form);
 
     auto addRow = [&](const QString &label, QWidget *field) {
@@ -119,7 +119,7 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     addRow("Callsign", m_callEdit);
 
     // The mode as the radio states it, or, in DATA-A and AFSK-A only, a choice (readRadio decides).
-    // To log another mode, change it on the radio and press New.
+    // To log another mode, change it on the radio.
     auto *modeField = new QWidget(this);
     auto *modeLayout = new QHBoxLayout(modeField);
     modeLayout->setContentsMargins(0, 0, 0, 0);
@@ -132,23 +132,10 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     modeLayout->addWidget(m_modeCombo, 1);
     addRow("Mode", modeField);
 
-    // Starts on the External Loggers choice; another pick applies to this contact only.
-    m_logbookCombo = new QComboBox(this);
-    m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
-    ExternalLoggersPage::fillLogbookCombo(m_logbookCombo, RadioSettings::instance()->wrlLogbooks(),
-                                          RadioSettings::instance()->wrlLogbookId(),
-                                          RadioSettings::instance()->wrlLogbookName());
-    addRow("Logbook", m_logbookCombo);
-
-    m_noteEdit = new QPlainTextEdit(this);
-    m_noteEdit->setPlaceholderText("Note (optional)");
-    m_noteEdit->setFixedHeight(64);
-    m_noteEdit->setStyleSheet(K4Styles::Dialog::plainTextEdit());
-    addRow("Note", m_noteEdit);
-
     m_freqLabel = readOut(QString());
     addRow("Frequency", m_freqLabel);
     m_utcLabel = readOut(QString());
+    m_utcLabel->setTextFormat(Qt::RichText); // always: not every marker has a tag to be detected by
     addRow("UTC", m_utcLabel);
 
     // My grid, from the Station page, shown only when set. A malformed one is shown as not sent
@@ -160,34 +147,50 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
                                       : QStringLiteral("%1 (not sent: not a valid locator)").arg(m_myGrid)));
     }
 
-    m_statusLabel = new QLabel(this);
-    m_statusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
-    m_statusLabel->setWordWrap(true);
-    m_statusLabel->setMinimumHeight(40);
-    m_statusLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    layout->addWidget(m_statusLabel);
+    m_noteEdit = new QPlainTextEdit(this);
+    m_noteEdit->setPlaceholderText("Note (optional)");
+    m_noteEdit->setFixedHeight(64);
+    m_noteEdit->setStyleSheet(K4Styles::Dialog::plainTextEdit());
+    addRow("Note", m_noteEdit);
 
-    auto *buttons = new QDialogButtonBox(this);
-    m_newBtn = buttons->addButton("New", QDialogButtonBox::ResetRole);
-    m_updateBtn = buttons->addButton("Update", QDialogButtonBox::ActionRole);
-    m_updateBtn->setToolTip("Take the radio's frequency, mode and the time now; keeps the callsign and note");
-    m_updateBtn->setVisible(false); // only while locked and the radio has moved
-    m_submitBtn = buttons->addButton("Submit", QDialogButtonBox::AcceptRole);
-    m_cancelBtn = buttons->addButton("Cancel", QDialogButtonBox::RejectRole);
-    for (QPushButton *button : {m_newBtn, m_updateBtn, m_submitBtn, m_cancelBtn}) {
+    // The logbook shares its row with the buttons. It starts on the External Loggers choice; another
+    // pick stays for as long as this dialog is open.
+    auto *logbookField = new QWidget(this);
+    auto *logbookLayout = new QHBoxLayout(logbookField);
+    logbookLayout->setContentsMargins(0, 0, 0, 0);
+    m_logbookCombo = new QComboBox(this);
+    m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
+    // A long logbook name must not widen the dialog and push the buttons about.
+    m_logbookCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_logbookCombo->setMinimumContentsLength(10);
+    ExternalLoggersPage::fillLogbookCombo(m_logbookCombo, RadioSettings::instance()->wrlLogbooks(),
+                                          RadioSettings::instance()->wrlLogbookId(),
+                                          RadioSettings::instance()->wrlLogbookName());
+    logbookLayout->addWidget(m_logbookCombo, 1);
+    m_closeBtn = new QPushButton("Close", this);
+    m_submitBtn = new QPushButton("Submit", this);
+    for (QPushButton *button : {m_closeBtn, m_submitBtn}) {
         button->setStyleSheet(K4Styles::Dialog::actionButtonSmall());
         button->setCursor(Qt::PointingHandCursor);
         button->setAutoDefault(false);
+        logbookLayout->addWidget(button);
     }
     m_submitBtn->setDefault(true);
-    layout->addWidget(buttons);
+    addRow("Logbook", logbookField);
 
-    connect(m_newBtn, &QPushButton::clicked, this, &WrlLogDialog::startNewContact);
-    connect(m_updateBtn, &QPushButton::clicked, this, &WrlLogDialog::onUpdateClicked);
+    // Takes no room until there is something to say (see showStatus).
+    m_statusLabel = new QLabel(this);
+    m_statusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
+    m_statusLabel->setWordWrap(true);
+    m_statusLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_statusLabel->setVisible(false);
+    layout->addWidget(m_statusLabel);
+
     connect(m_submitBtn, &QPushButton::clicked, this, &WrlLogDialog::onSubmit);
-    connect(m_cancelBtn, &QPushButton::clicked, this, &WrlLogDialog::reject);
+    connect(m_closeBtn, &QPushButton::clicked, this, &WrlLogDialog::reject);
     connect(m_callEdit, &QLineEdit::returnPressed, this, &WrlLogDialog::onSubmit);
-    connect(m_callEdit, &QLineEdit::textEdited, this, &WrlLogDialog::onCallEdited);
+    connect(m_callEdit, &QLineEdit::textEdited, this, &WrlLogDialog::dismissLogged);
+    m_callEdit->installEventFilter(this); // a click here puts away "(logged)"
     connect(m_client, &WrlClient::submitted, this, &WrlLogDialog::onSubmitted);
 
     // Everything that can change the frequency, band or mode this dialog reads (VFO A or B by
@@ -207,14 +210,19 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     }
     m_clock.setInterval(500); // the row shows seconds
     connect(&m_clock, &QTimer::timeout, this, [this] {
-        if (m_state != State::Live)
+        if (m_sending)
             return;
         m_utc = QDateTime::currentDateTimeUtc();
         showTime();
     });
 
-    startNewContact();
-    setMinimumWidth(420);
+    applyReading(readingFromRadio(), true);
+    m_utc = QDateTime::currentDateTimeUtc();
+    showTime();
+    showRadioStatus();
+    m_clock.start();
+    m_callEdit->setFocus();
+    setMinimumWidth(460);
 }
 
 WrlLogDialog::Reading WrlLogDialog::readingFromRadio() const {
@@ -247,7 +255,7 @@ void WrlLogDialog::applyReading(const Reading &r, bool resetModeChoice) {
     m_modeLabel->setVisible(!m_operatorPicksMode);
     m_modeCombo->setVisible(m_operatorPicksMode);
     // WHY not every time: while live this runs on every radio change, and the operator may have
-    // chosen FT4 before typing a call. Only a fresh entry into DATA-A / AFSK-A, or New, resets it.
+    // chosen FT4 before typing a call. Only a fresh entry into DATA-A / AFSK-A, or the next contact, resets it.
     if (m_operatorPicksMode && (resetModeChoice || !wasPicking))
         m_modeCombo->setCurrentText(m_rememberedDataMode.isEmpty() ? QStringLiteral("FT8") : m_rememberedDataMode);
     m_freqLabel->setText(m_freqHz > 0 ? QStringLiteral("%1 MHz   %2")
@@ -255,133 +263,47 @@ void WrlLogDialog::applyReading(const Reading &r, bool resetModeChoice) {
                                             .arg(m_band.isEmpty() ? QStringLiteral("--") : m_band)
                                       : QStringLiteral("--"));
     showTime();
-    m_submitBtn->setEnabled(!m_sending && m_state != State::Done && m_blocker.isEmpty());
+    m_submitBtn->setEnabled(!m_sending && m_blocker.isEmpty());
 }
 
 void WrlLogDialog::showTime() {
-    // WHY the marker: this row used to look like a clock and was a frozen snapshot, so two windows
-    // disagreed and nothing said why. It now says whether it is following the clock.
-    const char *marker = m_state == State::Live ? "live" : m_state == State::Locked ? "locked" : "logged";
-    m_utcLabel->setText(QStringLiteral("%1   (%2)").arg(m_utc.toString("yyyy-MM-dd HH:mm:ss"), marker));
-}
-
-bool WrlLogDialog::drifted(const Reading &now) const {
-    if (now.band != m_band || now.operatorPicksMode != m_operatorPicksMode)
-        return true;
-    return !m_operatorPicksMode && now.modeText != m_radioModeText;
-}
-
-void WrlLogDialog::goLive() {
-    m_state = State::Live;
-    m_drifted = false;
-    m_driftConfirmed = false;
-    m_updateBtn->setVisible(false);
-    m_utc = QDateTime::currentDateTimeUtc();
-    applyReading(readingFromRadio(), false);
-    m_clock.start();
-}
-
-void WrlLogDialog::lockContact() {
-    // The values at the moment the operator starts the contact, not what was on screen a second ago.
-    m_clock.stop();
-    m_utc = QDateTime::currentDateTimeUtc();
-    m_state = State::Locked;
-    applyReading(readingFromRadio(), false);
-    m_drifted = false;
-    m_driftConfirmed = false;
-}
-
-void WrlLogDialog::onCallEdited(const QString &text) {
+    // WHY the marker: it is the whole confirmation that a contact went to WRL, in place of a status
+    // line. The time beside it is the clock, still running.
+    QString marker = QStringLiteral("(live)");
     if (m_sending)
-        return;
-    if (m_state == State::Live && !text.isEmpty()) {
-        lockContact();
-    } else if (m_state == State::Locked && text.isEmpty()) {
-        goLive(); // the call was taken back out: nothing is committed
-        if (m_blocker.isEmpty())
-            showStatus(QString(), K4Styles::Dialog::StatusIdle);
-        else
-            showStatus(m_blocker, "");
-    }
+        marker = QStringLiteral("(sending)");
+    else if (m_showLogged)
+        marker = QStringLiteral("<span style=\"color:%1\">(logged)</span>").arg(K4Styles::Colors::StatusGreen);
+    m_utcLabel->setText(QStringLiteral("%1&nbsp;&nbsp;&nbsp;%2").arg(m_utc.toString("yyyy-MM-dd HH:mm:ss"), marker));
+}
+
+void WrlLogDialog::showRadioStatus() {
+    if (m_blocker.isEmpty())
+        showStatus(QString(), K4Styles::Dialog::StatusIdle);
+    else
+        showStatus(m_blocker, "");
 }
 
 void WrlLogDialog::onRadioChanged() {
-    if (m_sending || m_state == State::Done)
-        return;
-    if (m_state == State::Locked) {
-        checkDrift();
-        return;
-    }
-    // Live: the frequency, band and mode shown and sent are the radio's. A blocker is shown as the
-    // radio is now (tuning across a band edge flashes it, and clears when the radio is back).
-    applyReading(readingFromRadio(), false);
-    if (m_blocker.isEmpty())
-        showStatus(QString(), K4Styles::Dialog::StatusIdle);
-    else
-        showStatus(m_blocker, "");
-}
-
-void WrlLogDialog::checkDrift() {
-    const Reading now = readingFromRadio();
-    const bool moved = drifted(now);
-    if (moved != m_drifted)
-        m_driftConfirmed = false;
-    m_drifted = moved;
-    m_updateBtn->setVisible(moved);
-    if (moved) {
-        const QString modeNow = now.operatorPicksMode ? QStringLiteral("DATA")
-                                                      : (now.modeText.isEmpty() ? QStringLiteral("--") : now.modeText);
-        const QString modeHere = m_operatorPicksMode
-                                     ? m_modeCombo->currentText()
-                                     : (m_radioModeText.isEmpty() ? QStringLiteral("--") : m_radioModeText);
-        showStatus(QStringLiteral("The radio is now on %1 MHz (%2, %3). This contact is locked at %4 MHz (%5, %6). "
-                                  "Update takes the radio's values.")
-                           .arg(now.freqHz / 1.0e6, 0, 'f', 6)
-                           .arg(now.band.isEmpty() ? QStringLiteral("--") : now.band, modeNow)
-                           .arg(m_freqHz / 1.0e6, 0, 'f', 6)
-                           .arg(m_band.isEmpty() ? QStringLiteral("--") : m_band, modeHere) +
-                       (m_driftConfirmed ? QStringLiteral(" Press Submit again to log it as locked.") : QString()),
-                   "");
-    } else {
-        showStatus(QString(), K4Styles::Dialog::StatusIdle); // the radio came back
-    }
-}
-
-void WrlLogDialog::onUpdateClicked() {
-    if (m_sending || m_state != State::Locked)
-        return;
-    // Call and note are the operator's and stay. The radio and clock are read again; locked still,
-    // now at this moment.
-    m_utc = QDateTime::currentDateTimeUtc();
-    applyReading(readingFromRadio(), false);
-    m_drifted = false;
-    m_driftConfirmed = false;
-    m_updateBtn->setVisible(false);
-    if (m_blocker.isEmpty())
-        showStatus(QString(), K4Styles::Dialog::StatusIdle);
-    else
-        showStatus(m_blocker, "");
-    m_callEdit->setFocus();
-}
-
-void WrlLogDialog::startNewContact() {
     if (m_sending)
         return;
-    // A fresh contact: the typed fields emptied, the radio and clock followed again. The logbook
-    // stays as picked: a run of contacts usually goes to one logbook.
-    m_callEdit->clear();
-    m_noteEdit->clear();
-    setSending(false); // unlocks the fields a logged contact locked
-    goLive();
-    applyReading(readingFromRadio(), true); // New offers the remembered data mode again
-    m_cancelBtn->setText("Cancel");
-    K4Styles::setSelected(m_newBtn, false);
-    m_submitBtn->setDefault(true); // Enter submits again
-    if (m_blocker.isEmpty())
-        showStatus(QString(), K4Styles::Dialog::StatusIdle);
-    else
-        showStatus(m_blocker, "");
-    m_callEdit->setFocus();
+    // The frequency, band and mode shown and sent are the radio's. A blocker is shown as the radio
+    // is now (tuning across a band edge flashes it, and clears when the radio is back).
+    applyReading(readingFromRadio(), false);
+    showRadioStatus();
+}
+
+bool WrlLogDialog::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_callEdit && event->type() == QEvent::MouseButtonPress)
+        dismissLogged();
+    return QDialog::eventFilter(watched, event);
+}
+
+void WrlLogDialog::dismissLogged() {
+    if (!m_showLogged)
+        return;
+    m_showLogged = false; // the next contact has begun
+    showTime();
 }
 
 void WrlLogDialog::setRememberedDataMode(const QString &mode) {
@@ -397,8 +319,16 @@ void WrlLogDialog::reject() {
 }
 
 void WrlLogDialog::showStatus(const QString &text, const char *state) {
+    const bool show = !text.isEmpty();
+    const bool changed = show == m_statusLabel->isHidden();
     m_statusLabel->setText(text);
     K4Styles::setStyleState(m_statusLabel, K4Styles::StateProperty, QString::fromLatin1(state));
+    m_statusLabel->setVisible(show);
+    // The dialog grows for a message and gives the height back; the width is left as it is.
+    if (changed && isVisible()) {
+        layout()->activate();
+        resize(width(), layout()->totalHeightForWidth(width()));
+    }
 }
 
 void WrlLogDialog::setSending(bool sending) {
@@ -408,31 +338,18 @@ void WrlLogDialog::setSending(bool sending) {
     m_logbookCombo->setEnabled(!sending);
     m_noteEdit->setEnabled(!sending);
     m_submitBtn->setEnabled(!sending && m_blocker.isEmpty());
-    m_newBtn->setEnabled(!sending);
-    m_cancelBtn->setEnabled(!sending);
+    m_closeBtn->setEnabled(!sending);
 }
 
 void WrlLogDialog::onSubmit() {
-    if (m_sending || m_state == State::Done)
+    if (m_sending)
         return;
-    if (m_state == State::Live) {
-        // Submitted without ever typing a call (Enter, or an empty form): read it all once more so
-        // what is validated is what the radio and clock say this instant.
-        m_utc = QDateTime::currentDateTimeUtc();
-        applyReading(readingFromRadio(), false);
-    }
+    // The contact is what the radio and clock say at this instant.
+    m_showLogged = false;
+    m_utc = QDateTime::currentDateTimeUtc();
+    applyReading(readingFromRadio(), false);
     if (!m_blocker.isEmpty())
         return;
-    // Locked, and the radio has moved off the locked band or mode: do not send it silently. The
-    // first press explains and arms; a second press sends what is shown, Update takes the radio's.
-    if (m_state == State::Locked) {
-        checkDrift();
-        if (m_drifted && !m_driftConfirmed) {
-            m_driftConfirmed = true;
-            checkDrift(); // shows the warning again, now with the second-press hint
-            return;
-        }
-    }
     Wrl::Contact contact;
     contact.call = m_callEdit->text();
     contact.note = m_noteEdit->toPlainText();
@@ -445,34 +362,30 @@ void WrlLogDialog::onSubmit() {
 
     // The operator's data mode is offered again until the radio leaves DATA (MainWindow forgets it).
     if (m_operatorPicksMode && !contact.mode.trimmed().isEmpty()) {
-        m_rememberedDataMode = contact.mode.trimmed().toUpper(); // New in this dialog offers it too
+        m_rememberedDataMode = contact.mode.trimmed().toUpper(); // the next contact here offers it too
         emit dataModeSubmitted(m_rememberedDataMode);
     }
 
     setSending(true);
-    showStatus("Sending...", K4Styles::Dialog::StatusIdle);
+    showStatus(QString(), K4Styles::Dialog::StatusIdle);
+    showTime(); // "(sending)", the time stopped at what is being sent
     m_client->submit(RadioSettings::instance()->wrlApiKey(), m_logbookCombo->currentData().toString(), contact);
 }
 
 void WrlLogDialog::onSubmitted(const Wrl::Result &result) {
     setSending(false);
-    if (result.outcome == Wrl::Outcome::Logged && !result.duplicate) {
-        // Done: nothing is kept here. The fields stay as sent, read-only; the way on is New or Close.
-        m_state = State::Done;
-        m_clock.stop();
-        m_drifted = false;
-        m_updateBtn->setVisible(false);
-        showTime();
-        m_callEdit->setEnabled(false);
-        m_modeCombo->setEnabled(false);
-        m_logbookCombo->setEnabled(false);
-        m_noteEdit->setEnabled(false);
-        m_submitBtn->setEnabled(false);
-        m_cancelBtn->setText("Close");
-        K4Styles::setSelected(m_newBtn, true); // the way on to the next contact
-        m_newBtn->setDefault(true);            // so Enter starts it
-        m_newBtn->setFocus();
-        showStatus(result.message, K4Styles::Dialog::StatusOk);
+    const bool logged = result.outcome == Wrl::Outcome::Logged && !result.duplicate;
+    if (logged) {
+        // Nothing is kept here. The logbook stays as picked: a run of contacts usually goes to one.
+        m_callEdit->clear();
+        m_noteEdit->clear();
+        m_showLogged = true;
+        m_callEdit->setFocus();
+    }
+    m_utc = QDateTime::currentDateTimeUtc();
+    applyReading(readingFromRadio(), logged); // the next contact is offered the remembered data mode
+    if (logged) {
+        showRadioStatus();
         return;
     }
     // A duplicate logged nothing new, so the operator may correct the call (or the logbook) and send
