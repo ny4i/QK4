@@ -99,7 +99,9 @@ Reply parseReply(const QByteArray &body) {
         if (name == QLatin1String("RESULT")) {
             reply.result = value.toUpper();
             reply.valid = true;
-        } else if (name == QLatin1String("LOGID")) {
+        } else if (name == QLatin1String("LOGID") || name == QLatin1String("LOGIDS")) {
+            // QRZ's guide shows LOGIDS in its INSERT example; a live INSERT answered LOGID. One
+            // record goes out, so either way the value is that record's one id.
             reply.logId = value;
         } else if (name == QLatin1String("REASON")) {
             reply.reason = value;

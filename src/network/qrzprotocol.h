@@ -15,7 +15,7 @@
  * One endpoint, `POST https://logbook.qrz.com/api`, a form body `KEY=<api key>&ACTION=INSERT&ADIF=
  * <one QSO as ADIF>` (or `ACTION=STATUS`), and an answer that is form-style text, not JSON:
  *
- *   RESULT=OK&LOGID=130877825&COUNT=1     inserted
+ *   RESULT=OK&LOGID=130877825&COUNT=1     inserted (LOGIDS in the guide's example: both are read)
  *   RESULT=REPLACE&LOGID=...&COUNT=1      replaced
  *   RESULT=FAIL&REASON=...                refused (a duplicate, a bad call)
  *   RESULT=AUTH&REASON=...                the key is wrong, or the account has no QRZ logbook access

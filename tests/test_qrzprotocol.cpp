@@ -88,6 +88,11 @@ private slots:
       QCOMPARE(Qrz::decodeInsertReply(200, "RESULT=REPLACE&LOGID=42", "k").outcome, Outcome::Logged);
    }
 
+   void theGuidesLogidsSpellingIsAcceptedToo() {
+      QCOMPARE(Qrz::decodeInsertReply(200, "RESULT=OK&LOGIDS=130877825&COUNT=1", "k").outcome, Outcome::Logged);
+      QCOMPARE(Qrz::parseReply("RESULT=OK&LOGIDS=42").logId, QString("42"));
+   }
+
    void okWithoutALogIdOrWithAWrongCountIsUncertain() {
       QCOMPARE(Qrz::decodeInsertReply(200, "RESULT=OK", "k").outcome, Outcome::Uncertain);
       QCOMPARE(Qrz::decodeInsertReply(200, "RESULT=OK&LOGID=42&COUNT=2", "k").outcome, Outcome::Uncertain);
