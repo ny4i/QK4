@@ -202,8 +202,8 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
     connect(m_callEdit, &QLineEdit::returnPressed, this, &LogDialog::onSubmit);
     connect(m_callEdit, &QLineEdit::textEdited, this, &LogDialog::dismissLogged);
     m_callEdit->installEventFilter(this); // a click here puts away "(logged)"
-    ExternalLogClient *client = isQrz ? static_cast<ExternalLogClient *>(m_qrzClient)
-                                      : static_cast<ExternalLogClient *>(m_wrlClient);
+    ExternalLogClient *client =
+        isQrz ? static_cast<ExternalLogClient *>(m_qrzClient) : static_cast<ExternalLogClient *>(m_wrlClient);
     connect(client, &ExternalLogClient::submitted, this, &LogDialog::onSubmitted);
 
     // Everything that can change the frequency, band or mode this dialog reads (VFO A or B by
@@ -283,8 +283,9 @@ void LogDialog::applyReading(const Reading &r, bool resetModeChoice) {
 
 void LogDialog::showTime() {
     // WHY the marker: it is the whole confirmation that a contact went to WRL, in place of a status
-    // line. The time beside it is the clock, still running.
-    QString marker = QStringLiteral("(live)");
+    // line. The time beside it is the clock, still running. No marker while idle: the ticking
+    // seconds already show it's live.
+    QString marker;
     if (m_sending)
         marker = QStringLiteral("(sending)");
     else if (m_showLogged)
