@@ -12,7 +12,7 @@ Top-level app widgets that aren't popups, pages, overlays, dialogs, or styling i
 - `txmeterwidget` — multifunction S / Po / ALC / COMP / SWR / Id meter. Scale marks carry the value they denote alongside their position on the bar (`ScaleMark`), so a mark cannot drift away from the value drawn there; `tests/test_meterscale.cpp` asserts the two agree.
 
 ### Menu bars + panels
-- `bottommenubar` — LOG at the far left (shown only while an external logger is enabled, `setLogVisible`), then MENU, Fn, DISPLAY, BAND, MAIN RX, SUB RX, TX, and PTT at the far right.
+- `bottommenubar` — LOG at the far left (shown only while an external logger is enabled, `setLogVisible`; it keeps its room when hidden so the other keys never shift), then MENU, Fn, DISPLAY, BAND, MAIN RX, SUB RX, TX, and PTT at the far right.
 - `featuremenubar` — +/- control bar for ATTN / NB / NR / MANUAL NOTCH. A `K4PopupBase` (not a `Qt::Popup`), centred above the bottom menu bar.
 - `sidecontrolpanel` — left panel: the six knob keys in three groups (WPM/PTCH or MIC/CMP by mode, PWR/DLY; BW/HI, SHFT/LO; M.RF/M.SQL, S.SQL/S.RF), the TX function keys (TUNE, XMIT, ATU TUNE, VOX, ANT, RX ANT), MON / NORM / BAL with their overlays, and the ? and globe (Server Manager) icons.
 - `rightsidepanel` — right panel: the function key grids (PRE/ATTN … MODE/ALT, PF 1–4, FREQ ENT … SUB/DIVERSITY) and the KPA1500 mini-panel slot. The memory keys are not here; see `memorykeyrow`. As narrow as the left panel; wider, with the card's height reserved, only while the KPA1500 is enabled (`setKpa1500SlotReserved`).

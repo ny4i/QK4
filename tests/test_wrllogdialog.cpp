@@ -7,7 +7,7 @@
 #include "models/radiostate.h"
 #include "network/wrlclient.h"
 #include "settings/radiosettings.h"
-#include "ui/dialogs/wrllogdialog.h"
+#include "ui/dialogs/logdialog.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
@@ -21,7 +21,7 @@
 
 namespace {
 
-QPushButton *button(const WrlLogDialog &dialog, const QString &text) {
+QPushButton *button(const LogDialog &dialog, const QString &text) {
     for (QPushButton *b : dialog.findChildren<QPushButton *>())
         if (b->text() == text)
             return b;
@@ -30,7 +30,7 @@ QPushButton *button(const WrlLogDialog &dialog, const QString &text) {
 
 // The read-out beside a row label ("Frequency", "UTC"). The dialog creates the field before the
 // row label, so it is the QLabel just before it.
-QString rowValue(const WrlLogDialog &dialog, const QString &rowLabel) {
+QString rowValue(const LogDialog &dialog, const QString &rowLabel) {
     const auto labels = dialog.findChildren<QLabel *>();
     for (int i = 1; i < labels.size(); ++i)
         if (labels[i]->text() == rowLabel)
@@ -38,7 +38,7 @@ QString rowValue(const WrlLogDialog &dialog, const QString &rowLabel) {
     return QString();
 }
 
-QString statusText(const WrlLogDialog &dialog) {
+QString statusText(const LogDialog &dialog) {
     // The status label is the one under the form; it is the only wrapped label.
     for (QLabel *l : dialog.findChildren<QLabel *>())
         if (l->wordWrap())
@@ -46,12 +46,12 @@ QString statusText(const WrlLogDialog &dialog) {
     return QString();
 }
 
-QLineEdit *callEdit(const WrlLogDialog &dialog) {
+QLineEdit *callEdit(const LogDialog &dialog) {
     return dialog.findChildren<QLineEdit *>().first();
 }
 
-void answer(const WrlLogDialog &dialog, Wrl::Outcome outcome, bool duplicate = false) {
-    Wrl::Result result;
+void answer(const LogDialog &dialog, ExternalLog::Outcome outcome, bool duplicate = false) {
+    ExternalLog::Result result;
     result.duplicate = duplicate;
     result.outcome = outcome;
     result.message = QStringLiteral("answer");
@@ -60,7 +60,7 @@ void answer(const WrlLogDialog &dialog, Wrl::Outcome outcome, bool duplicate = f
 
 } // namespace
 
-class TestWrlLogDialog : public QObject {
+class TestLogDialog : public QObject {
     Q_OBJECT
 
     QTemporaryDir m_tempDir;
@@ -85,7 +85,7 @@ private slots:
     void followsTheRadioWhileLive() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QVERIFY(rowValue(dialog, "Frequency").contains("14.074000"));
         QVERIFY(rowValue(dialog, "Frequency").contains("20m"));
         QVERIFY(rowValue(dialog, "UTC").contains("live"));
@@ -99,7 +99,7 @@ private slots:
     void aTypedCallDoesNotStopItFollowing() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
         tune(radio, "FA00007040000;", "MD3;");
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
@@ -109,11 +109,11 @@ private slots:
     void aLoggedContactClearsAndKeepsReading() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
         auto *note = dialog.findChild<QPlainTextEdit *>();
         note->setPlainText("first QSO");
-        answer(dialog, Wrl::Outcome::Logged);
+        answer(dialog, ExternalLog::Outcome::Logged);
         QVERIFY(callEdit(dialog)->text().isEmpty());
         QVERIFY(note->toPlainText().isEmpty());
         QVERIFY(rowValue(dialog, "UTC").contains("logged"));
@@ -126,12 +126,12 @@ private slots:
     void clickingOrTypingInTheCallPutsAwayLogged() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
-        answer(dialog, Wrl::Outcome::Logged);
+        LogDialog dialog(&radio, QString());
+        answer(dialog, ExternalLog::Outcome::Logged);
         QTest::mouseClick(callEdit(dialog), Qt::LeftButton);
         QVERIFY(rowValue(dialog, "UTC").contains("live"));
 
-        answer(dialog, Wrl::Outcome::Logged);
+        answer(dialog, ExternalLog::Outcome::Logged);
         QTest::keyClicks(callEdit(dialog), "W");
         QVERIFY(rowValue(dialog, "UTC").contains("live"));
         QCOMPARE(callEdit(dialog)->text(), QString("W"));
@@ -140,10 +140,10 @@ private slots:
     void anUnloggedAnswerKeepsTheEntry() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
-        answer(dialog, Wrl::Outcome::Uncertain);
-        answer(dialog, Wrl::Outcome::Logged, true); // duplicate
+        answer(dialog, ExternalLog::Outcome::Uncertain);
+        answer(dialog, ExternalLog::Outcome::Logged, true); // duplicate
         radio.parseCATCommand("FA00007040000;");
         QCOMPARE(callEdit(dialog)->text(), QString("K1ABC"));
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
@@ -153,7 +153,7 @@ private slots:
     void aRefusedSubmitKeepsReading() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QTest::keyClicks(callEdit(dialog), "K1ABC");
         QTest::mouseClick(button(dialog, "Submit"), Qt::LeftButton); // no API key: refused locally
         QVERIFY(statusText(dialog).contains("API key"));
@@ -164,7 +164,7 @@ private slots:
         RadioState radio;
         tune(radio, "FA00014074000;", "MD6;"); // DATA
         radio.parseCATCommand("DT0;");         // DATA-A: the operator names the mode
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         auto *combo = dialog.findChildren<QComboBox *>().first();
         QVERIFY(combo->isVisibleTo(&dialog));
         QCOMPARE(combo->currentText(), QString("FT8"));
@@ -179,7 +179,7 @@ private slots:
         tune(radio, "FA00014074000;");
         radio.parseCATCommand("FB00014080000;");
         radio.parseCATCommand("MD$2;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QVERIFY(rowValue(dialog, "Frequency").contains("14.074000"));
         radio.parseCATCommand("FT1;"); // split on: the contact is made on VFO B
         QVERIFY(rowValue(dialog, "Frequency").contains("14.080000"));
@@ -188,7 +188,7 @@ private slots:
     void aBandEdgeCrossedWhileLiveClearsWhenTheRadioIsBack() {
         RadioState radio;
         tune(radio, "FA00014074000;");
-        WrlLogDialog dialog(&radio, QString());
+        LogDialog dialog(&radio, QString());
         QVERIFY(button(dialog, "Submit")->isEnabled());
         radio.parseCATCommand("FA00012000000;"); // between bands: nothing WRL knows
         QVERIFY(!button(dialog, "Submit")->isEnabled());
@@ -197,5 +197,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestWrlLogDialog)
+QTEST_MAIN(TestLogDialog)
 #include "test_wrllogdialog.moc"

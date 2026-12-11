@@ -553,10 +553,19 @@ add_test(NAME DxClusterTests COMMAND test_dxcluster)
 
 # World Radio League: contact JSON body and reply decoding (QtCore only, no network).
 add_executable(test_wrlprotocol test_wrlprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
     ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp)
 target_include_directories(test_wrlprotocol PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_wrlprotocol Qt6::Core Qt6::Test)
 add_test(NAME WrlProtocolTests COMMAND test_wrlprotocol)
+
+# QRZ Logbook: ADIF record, form body and reply decoding (QtCore only, no network).
+add_executable(test_qrzprotocol test_qrzprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp)
+target_include_directories(test_qrzprotocol PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_qrzprotocol Qt6::Core Qt6::Test)
+add_test(NAME QrzProtocolTests COMMAND test_qrzprotocol)
 
 # DxClusterController: live connections stay matched to the saved list when an entry is removed.
 add_executable(test_dxclustercontroller test_dxclustercontroller.cpp
@@ -895,8 +904,12 @@ add_executable(test_optionspagelayout test_optionspagelayout.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/displaypage.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/dxclusterpage.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallogclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/interfacescale.cpp
     ${CMAKE_SOURCE_DIR}/src/controllers/dxclustercontroller.cpp)
 target_link_libraries(test_optionspagelayout qk4_test_widgets qk4_test_common)
@@ -989,12 +1002,16 @@ foreach(_t IN LISTS _qk4_dir_targets)
 endforeach()
 add_custom_target(qk4_tests DEPENDS ${_qk4_test_targets})
 
-# WRL log dialog: always follows the radio; a logged contact empties the form. Offscreen.
+# Log dialog (WRL or QRZ): always follows the radio; a logged contact empties the form. Offscreen.
 add_executable(test_wrllogdialog test_wrllogdialog.cpp
-    ${CMAKE_SOURCE_DIR}/src/ui/dialogs/wrllogdialog.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/dialogs/logdialog.cpp
     ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallogclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp)
+    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp)
 target_link_libraries(test_wrllogdialog qk4_test_widgets qk4_test_radiostate qk4_test_common)
 target_include_directories(test_wrllogdialog PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_wrllogdialog Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Test)

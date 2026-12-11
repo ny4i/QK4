@@ -10,6 +10,7 @@
 #include <QVector>
 
 #include "network/protocol.h"
+#include "network/externallog.h"
 #include "network/wrlprotocol.h"
 
 // Macro entry for programmable function keys
@@ -198,6 +199,12 @@ public:
 
     // External loggers: World Radio League (Options > External Loggers). The API key is stored
     // obfuscated, like a radio password, and registered with Logging::registerSecret().
+    // Exactly one external logger is active; the LOG key and the dialog send to it. WRL until chosen.
+    ExternalLog::Service activeExternalLogger() const;
+    void setActiveExternalLogger(ExternalLog::Service service);
+    // Logging is offered (the LOG key) only when the active logger is enabled and has a key.
+    bool externalLoggerReady() const;
+
     bool wrlEnabled() const;
     void setWrlEnabled(bool enabled);
     QString wrlApiKey() const;
@@ -207,8 +214,12 @@ public:
     void setWrlLogbook(const QString &id, const QString &name);
     QVector<Wrl::Logbook> wrlLogbooks() const; // the account's logbooks as the last Validate listed them
     void setWrlLogbooks(const QVector<Wrl::Logbook> &logbooks);
-    // Logging is offered (the Log... button) only when WRL is enabled and has a key.
-    bool wrlReady() const;
+
+    // QRZ Logbook: one key per callsign's logbook, so there is no logbook to choose.
+    bool qrzEnabled() const;
+    void setQrzEnabled(bool enabled);
+    QString qrzApiKey() const;
+    void setQrzApiKey(const QString &apiKey);
 
     // RX EQ Presets (4 slots)
     EqPreset rxEqPreset(int index) const;                  // Get preset 0-3
@@ -308,7 +319,7 @@ signals:
     void halikeyDitMemoryDelayChanged(int percent);
     void halikeyMuteRadioMonitorChanged(bool mute);
     void dxClusterSettingsChanged();
-    void wrlSettingsChanged();
+    void externalLoggerSettingsChanged();
     void iaruRegionChanged(int region);
     void bandPlanOverlayEnabledChanged(bool enabled);
     void interfaceScaleChanged(int percent);

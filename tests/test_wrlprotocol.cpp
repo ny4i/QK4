@@ -6,6 +6,7 @@
 
 #include "network/wrlprotocol.h"
 
+using namespace ExternalLog;
 using namespace Wrl;
 
 namespace {
@@ -253,13 +254,13 @@ private slots:
 
     // --- transport ---------------------------------------------------------------------------
     void aRequestThatNeverLeftIsSafeToRepeat() {
-        const Result r = resultFromTransportFailure(false, "Connection refused");
+        const Result r = resultFromTransportFailure("WRL", false, "Connection refused");
         QCOMPARE(r.outcome, Outcome::NotSent);
         QVERIFY(r.message.contains("Nothing was sent"));
     }
 
     void aRequestThatMayHaveLeftIsUncertain() {
-        const Result r = resultFromTransportFailure(true, "Operation timed out");
+        const Result r = resultFromTransportFailure("WRL", true, "Operation timed out");
         QCOMPARE(r.outcome, Outcome::Uncertain);
         QVERIFY(r.message.contains("check there before sending it again"));
     }

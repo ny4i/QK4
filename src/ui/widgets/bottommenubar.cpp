@@ -16,9 +16,13 @@ void BottomMenuBar::setupUi() {
     layout->setContentsMargins(4, K4Styles::Dimensions::MenuBarMarginV, 10, K4Styles::Dimensions::MenuBarMarginV);
     layout->setSpacing(10); // Equal spacing between all buttons
 
-    // LOG (external logger) at the left edge, hidden until a logger is enabled (setLogVisible). A
-    // hidden key takes no room, so the bar is unchanged for an operator without a logger.
+    // LOG (external logger) at the left edge, hidden until a logger is enabled (setLogVisible). It
+    // keeps its room while hidden: otherwise the centred MENU..TX keys would shift sideways each
+    // time a logger is enabled or disabled.
     m_logBtn = createMenuButton("LOG");
+    QSizePolicy logPolicy = m_logBtn->sizePolicy();
+    logPolicy.setRetainSizeWhenHidden(true);
+    m_logBtn->setSizePolicy(logPolicy);
     m_logBtn->setVisible(false);
     layout->addWidget(m_logBtn);
 

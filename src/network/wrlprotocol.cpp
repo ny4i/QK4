@@ -3,21 +3,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QRegularExpression>
 
 namespace Wrl {
 
+using namespace ExternalLog;
+
 namespace {
 
-constexpr int kScrubbedTextMax = 200;
-
-// WRL's own words are shown to the operator, so a value that carries the key never is, and nothing
-// long gets through.
-QString scrubbed(const QString &text, const QString &apiKey) {
-    if (!apiKey.isEmpty() && text.contains(apiKey))
-        return QString();
-    return text.left(kScrubbedTextMax);
-}
+const QString kService = QStringLiteral("WRL");
 
 // {data, meta, error}. Valid only when the body is a JSON object with those members.
 struct Envelope {
@@ -86,18 +79,7 @@ QString rejectionText(int status, const Envelope &envelope) {
     return QStringLiteral("WRL refused the contact (HTTP %1).").arg(status);
 }
 
-QString uncertainText(const QString &because) {
-    return QStringLiteral("Not confirmed (%1). The contact may be on WRL: check there before sending it again.")
-        .arg(because);
-}
-
 } // namespace
-
-bool isValidGrid(const QString &grid) {
-    // The spec's own pattern for myGridsquare.
-    static const QRegularExpression pattern(QStringLiteral("^[A-Ra-r]{2}(?:[0-9]{2}(?:[A-Xa-x]{2}(?:[0-9]{2})?)?)?$"));
-    return pattern.match(grid).hasMatch();
-}
 
 QString limitNotes(const QString &text) {
     int codePoints = 0;
@@ -111,23 +93,13 @@ QString limitNotes(const QString &text) {
 }
 
 QByteArray contactBody(const Contact &contact, const QString &logbookId, QString *error) {
-    const QString call = contact.call.trimmed().toUpper();
-    QString problem;
-    if (call.isEmpty())
-        problem = QStringLiteral("Enter the callsign.");
-    else if (contact.freqHz <= 0)
-        problem = QStringLiteral("The radio has not reported a frequency.");
-    else if (contact.band.isEmpty())
-        problem = QStringLiteral("The radio frequency is not in an amateur band WRL recognises.");
-    else if (contact.mode.trimmed().isEmpty())
-        problem = QStringLiteral("Choose the mode.");
-    else if (!contact.utc.isValid())
-        problem = QStringLiteral("There is no valid time.");
+    const QString problem = ExternalLog::problem(contact, kService);
     if (!problem.isEmpty()) {
         if (error)
             *error = problem;
         return QByteArray();
     }
+    const QString call = contact.call.trimmed().toUpper();
 
     QJsonObject body;
     body.insert(QStringLiteral("programId"), QString::fromLatin1(kProgramId));
@@ -184,14 +156,14 @@ Result decodeContactReply(int status, const QByteArray &body, const QByteArray &
         }
         result.outcome = Outcome::Uncertain;
         result.code = QStringLiteral("INVALID_RESPONSE");
-        result.message = uncertainText(QStringLiteral("WRL's answer was unreadable"));
+        result.message = uncertainText(kService, QStringLiteral("WRL's answer was unreadable"));
         return result;
     }
     if (status >= 500 || status < 200 || (status >= 300 && status < 400) || (status >= 200 && status < 300)) {
         result.outcome = Outcome::Uncertain;
         if (result.code.isEmpty())
             result.code = QStringLiteral("HTTP_%1").arg(status);
-        result.message = uncertainText(QStringLiteral("WRL answered HTTP %1").arg(status));
+        result.message = uncertainText(kService, QStringLiteral("WRL answered HTTP %1").arg(status));
         return result;
     }
     // Any other 4xx: WRL read the request and refused it, nothing was stored.
@@ -199,20 +171,6 @@ Result decodeContactReply(int status, const QByteArray &body, const QByteArray &
     if (result.code.isEmpty())
         result.code = QStringLiteral("HTTP_%1").arg(status);
     result.message = rejectionText(status, envelope);
-    return result;
-}
-
-Result resultFromTransportFailure(bool sent, const QString &detail) {
-    Result result;
-    if (sent) {
-        result.outcome = Outcome::Uncertain;
-        result.code = QString::fromLatin1(kCodeNoAnswer);
-        result.message = uncertainText(QStringLiteral("no answer from WRL: %1").arg(detail));
-    } else {
-        result.outcome = Outcome::NotSent;
-        result.code = QString::fromLatin1(kCodeNothingSent);
-        result.message = QStringLiteral("Could not reach WRL (%1). Nothing was sent.").arg(detail);
-    }
     return result;
 }
 

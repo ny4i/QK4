@@ -2,9 +2,10 @@
 
 How QK4 sends a contact to World Radio League (WRL), what it deliberately does not do, and how each
 reply is read. Code: `src/network/wrlprotocol.*` (pure), `src/network/wrlclient.*` (transport),
-`src/ui/pages/externalloggerspage.*` (Options), `src/ui/dialogs/wrllogdialog.*` (the dialog),
-`src/ui/widgets/bottommenubar.*` (the bottom bar's LOG key). Tests: `tests/test_wrlprotocol.cpp`,
-`tests/test_wrllogdialog.cpp`.
+`src/network/externallog.*` and `externallogclient.*` (the contact, outcome and transport rules WRL
+and QRZ share), `src/ui/pages/externalloggerspage.*` (Options), `src/ui/dialogs/logdialog.*` (the
+dialog), `src/ui/widgets/bottommenubar.*` (the bottom bar's LOG key). Tests:
+`tests/test_wrlprotocol.cpp`, `tests/test_wrllogdialog.cpp`.
 
 API spec: <https://api.worldradioleague.com/v1/openapi.json> (version 1.1.0 when this was written).
 
@@ -26,7 +27,7 @@ keep in step. None of that applies here and none of it was ported.
    (`externalLoggers/wrl/logbookIds`/`logbookNames`, forgotten with the key) so the LOG dialog can
    offer it without a network call.
 2. While WRL is enabled and has a key, the bottom bar shows **LOG** at its left end, under the waterfall's left edge, sized like MENU.
-3. LOG opens `WrlLogDialog`. Until Submit it follows the radio and the clock, whether or not a
+3. LOG opens `LogDialog`. Until Submit it follows the radio and the clock, whether or not a
    callsign has been typed, so the time WRL gets is the moment of Submit. With split on it reads
    VFO B (the transmit side). Its Logbook box starts on the External Loggers choice; another pick
    lasts while the dialog is open and changes no setting. A logbook chosen before Validate saved the
@@ -76,12 +77,26 @@ handshake would show if they ran there), the round trip, and the worst lateness 
 while the request was in flight (any main-thread stall). With the switch off none of this runs. If
 a measurement ever shows a stall, the fix is to move `WrlClient` to its own thread.
 
-## Deferred: a choice of logger
+## One logger at a time: WRL or QRZ
 
-Requested by nobody yet, noted so it is not lost: Options could offer a choice of ONE external
-logger (WRL, or another) rather than TR4W's model of sending to several at once. The requester's
-view (2026-12-06) is that QRZ and LoTW already reach WRL, and Club Log is coming to it, so WRL alone
-covers them for WRL users.
+Options > External Loggers has a radio button, World Radio League or QRZ Logbook, and the frame
+below it changes. Exactly one is active (`externalLoggers/active`, WRL until chosen), never both,
+unlike TR4W, which can send to several. The LOG key and the dialog send to the active one, and the
+dialog reads the choice when it opens.
+
+QRZ (`src/network/qrzprotocol.*` and `qrzclient.*`; TR4W's `uQRZLogbookClient.pas` is the reference):
+
+- `POST https://logbook.qrz.com/api`, a form body `KEY=...&ACTION=INSERT&ADIF=<one record>`. The key
+  is in the body, there is no header for it, and redirects are not followed.
+- Validate sends `ACTION=STATUS`, which only an accepted key can answer.
+- A QRZ key opens one logbook (one per callsign), so there is no logbook to choose and the dialog
+  has no Logbook box for QRZ.
+- Replies: `RESULT=OK` or `REPLACE` with a positive `LOGID` (and `COUNT` 1 when given) is Logged. A
+  `FAIL` whose reason says duplicate is Logged as a duplicate. Any other `FAIL`, and `AUTH`, is
+  Rejected. An unreadable answer, a missing `LOGID` or a 5xx is Uncertain, as is a timeout. HTTP 429
+  and a refused connection are NotSent.
+- QK4 inserts only. TR4W's delete, edit and `LOGID` bookkeeping exist for its durable log, and QK4
+  keeps none.
 
 ## How a reply is read
 

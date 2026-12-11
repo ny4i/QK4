@@ -1,6 +1,7 @@
-#include "ui/dialogs/wrllogdialog.h"
+#include "ui/dialogs/logdialog.h"
 
 #include "models/radiostate.h"
+#include "network/qrzclient.h"
 #include "network/wrlclient.h"
 #include "settings/radiosettings.h"
 #include "ui/pages/externalloggerspage.h"
@@ -42,7 +43,7 @@ QString modeFromRadio(const RadioState *radio) {
     if (!radio)
         return QString();
     const bool split = radio->splitEnabled();
-    switch (WrlLogDialog::transmitMode(radio)) {
+    switch (LogDialog::transmitMode(radio)) {
     case RadioState::LSB:
     case RadioState::USB:
         return QStringLiteral("SSB");
@@ -73,24 +74,30 @@ const QStringList kDataModeChoices = {"FT8", "FT4", "FT2", "JS8", "JTTY", "RTTY"
 
 } // namespace
 
-RadioState::Mode WrlLogDialog::transmitMode(const RadioState *radioState) {
+RadioState::Mode LogDialog::transmitMode(const RadioState *radioState) {
     if (!radioState)
         return RadioState::Unknown;
     return radioState->splitEnabled() ? radioState->modeB() : radioState->mode();
 }
 
-bool WrlLogDialog::isDataMode(RadioState::Mode mode) {
+bool LogDialog::isDataMode(RadioState::Mode mode) {
     return mode == RadioState::DATA || mode == RadioState::DATA_R;
 }
 
-WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedDataMode, QWidget *parent)
+LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, QWidget *parent)
     : QDialog(parent), m_radioState(radioState), m_rememberedDataMode(rememberedDataMode) {
     setAttribute(Qt::WA_DeleteOnClose);
     // Not modal: it can stay open beside the radio while the operator tunes and works stations.
     setModal(false);
-    setWindowTitle("Log to World Radio League");
+    m_service = RadioSettings::instance()->activeExternalLogger();
+    const bool isQrz = m_service == ExternalLog::Service::Qrz;
+    setWindowTitle(isQrz ? "Log to QRZ" : "Log to World Radio League");
     setStyleSheet(QString("QDialog { background-color: %1; }").arg(K4Styles::Colors::Background));
-    m_client = new WrlClient(this);
+    if (isQrz) {
+        m_qrzClient = new QrzClient(this);
+    } else {
+        m_wrlClient = new WrlClient(this);
+    }
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 16, 16, 16);
@@ -142,7 +149,7 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     // rather than sent: WRL would refuse the whole contact over it.
     m_myGrid = RadioSettings::instance()->gridSquare().trimmed();
     if (!m_myGrid.isEmpty()) {
-        addRow("My Grid", readOut(Wrl::isValidGrid(m_myGrid)
+        addRow("My Grid", readOut(ExternalLog::isValidGrid(m_myGrid)
                                       ? m_myGrid
                                       : QStringLiteral("%1 (not sent: not a valid locator)").arg(m_myGrid)));
     }
@@ -158,15 +165,19 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     auto *logbookField = new QWidget(this);
     auto *logbookLayout = new QHBoxLayout(logbookField);
     logbookLayout->setContentsMargins(0, 0, 0, 0);
-    m_logbookCombo = new QComboBox(this);
-    m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
-    // A long logbook name must not widen the dialog and push the buttons about.
-    m_logbookCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    m_logbookCombo->setMinimumContentsLength(10);
-    ExternalLoggersPage::fillLogbookCombo(m_logbookCombo, RadioSettings::instance()->wrlLogbooks(),
-                                          RadioSettings::instance()->wrlLogbookId(),
-                                          RadioSettings::instance()->wrlLogbookName());
-    logbookLayout->addWidget(m_logbookCombo, 1);
+    if (!isQrz) { // a QRZ key opens one logbook, so there is none to choose
+        m_logbookCombo = new QComboBox(this);
+        m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
+        // A long logbook name must not widen the dialog and push the buttons about.
+        m_logbookCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        m_logbookCombo->setMinimumContentsLength(10);
+        ExternalLoggersPage::fillLogbookCombo(m_logbookCombo, RadioSettings::instance()->wrlLogbooks(),
+                                              RadioSettings::instance()->wrlLogbookId(),
+                                              RadioSettings::instance()->wrlLogbookName());
+        logbookLayout->addWidget(m_logbookCombo, 1);
+    } else {
+        logbookLayout->addStretch(1);
+    }
     m_closeBtn = new QPushButton("Close", this);
     m_submitBtn = new QPushButton("Submit", this);
     for (QPushButton *button : {m_closeBtn, m_submitBtn}) {
@@ -176,7 +187,7 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
         logbookLayout->addWidget(button);
     }
     m_submitBtn->setDefault(true);
-    addRow("Logbook", logbookField);
+    addRow(isQrz ? QString() : QStringLiteral("Logbook"), logbookField);
 
     // Takes no room until there is something to say (see showStatus).
     m_statusLabel = new QLabel(this);
@@ -186,26 +197,28 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     m_statusLabel->setVisible(false);
     layout->addWidget(m_statusLabel);
 
-    connect(m_submitBtn, &QPushButton::clicked, this, &WrlLogDialog::onSubmit);
-    connect(m_closeBtn, &QPushButton::clicked, this, &WrlLogDialog::reject);
-    connect(m_callEdit, &QLineEdit::returnPressed, this, &WrlLogDialog::onSubmit);
-    connect(m_callEdit, &QLineEdit::textEdited, this, &WrlLogDialog::dismissLogged);
+    connect(m_submitBtn, &QPushButton::clicked, this, &LogDialog::onSubmit);
+    connect(m_closeBtn, &QPushButton::clicked, this, &LogDialog::reject);
+    connect(m_callEdit, &QLineEdit::returnPressed, this, &LogDialog::onSubmit);
+    connect(m_callEdit, &QLineEdit::textEdited, this, &LogDialog::dismissLogged);
     m_callEdit->installEventFilter(this); // a click here puts away "(logged)"
-    connect(m_client, &WrlClient::submitted, this, &WrlLogDialog::onSubmitted);
+    ExternalLogClient *client = isQrz ? static_cast<ExternalLogClient *>(m_qrzClient)
+                                      : static_cast<ExternalLogClient *>(m_wrlClient);
+    connect(client, &ExternalLogClient::submitted, this, &LogDialog::onSubmitted);
 
     // Everything that can change the frequency, band or mode this dialog reads (VFO A or B by
     // split, and the DATA sub-mode and rate that name the mode).
     if (m_radioState) {
         for (auto signal : {&RadioState::frequencyChanged, &RadioState::frequencyBChanged}) {
-            connect(m_radioState.data(), signal, this, &WrlLogDialog::onRadioChanged);
+            connect(m_radioState.data(), signal, this, &LogDialog::onRadioChanged);
         }
         for (auto signal : {&RadioState::modeChanged, &RadioState::modeBChanged}) {
-            connect(m_radioState.data(), signal, this, &WrlLogDialog::onRadioChanged);
+            connect(m_radioState.data(), signal, this, &LogDialog::onRadioChanged);
         }
-        connect(m_radioState.data(), &RadioState::splitChanged, this, &WrlLogDialog::onRadioChanged);
+        connect(m_radioState.data(), &RadioState::splitChanged, this, &LogDialog::onRadioChanged);
         for (auto signal : {&RadioState::dataSubModeChanged, &RadioState::dataSubModeBChanged,
                             &RadioState::dataRateChanged, &RadioState::dataRateBChanged}) {
-            connect(m_radioState.data(), signal, this, &WrlLogDialog::onRadioChanged);
+            connect(m_radioState.data(), signal, this, &LogDialog::onRadioChanged);
         }
     }
     m_clock.setInterval(500); // the row shows seconds
@@ -225,7 +238,7 @@ WrlLogDialog::WrlLogDialog(RadioState *radioState, const QString &rememberedData
     setMinimumWidth(460);
 }
 
-WrlLogDialog::Reading WrlLogDialog::readingFromRadio() const {
+LogDialog::Reading LogDialog::readingFromRadio() const {
     // What the radio says now. With split on, the contact is made on the transmit side, VFO B.
     const RadioState *radio = m_radioState.data();
     const bool split = radio && radio->splitEnabled();
@@ -237,13 +250,15 @@ WrlLogDialog::Reading WrlLogDialog::readingFromRadio() const {
     if (r.freqHz <= 0)
         r.blocker = QStringLiteral("The radio has not reported a frequency. Connect to the K4 first.");
     else if (r.band.isEmpty())
-        r.blocker = QStringLiteral("%1 MHz is not in a band WRL recognises.").arg(r.freqHz / 1.0e6, 0, 'f', 6);
+        r.blocker = QStringLiteral("%1 MHz is not in a band %2 recognises.")
+                        .arg(r.freqHz / 1.0e6, 0, 'f', 6)
+                        .arg(m_service == ExternalLog::Service::Qrz ? "QRZ" : "WRL");
     else if (!r.operatorPicksMode && r.modeText.isEmpty())
         r.blocker = QStringLiteral("The radio has not reported a mode that can be logged.");
     return r;
 }
 
-void WrlLogDialog::applyReading(const Reading &r, bool resetModeChoice) {
+void LogDialog::applyReading(const Reading &r, bool resetModeChoice) {
     const bool wasPicking = m_operatorPicksMode;
     m_freqHz = r.freqHz;
     m_radioModeText = r.modeText;
@@ -266,7 +281,7 @@ void WrlLogDialog::applyReading(const Reading &r, bool resetModeChoice) {
     m_submitBtn->setEnabled(!m_sending && m_blocker.isEmpty());
 }
 
-void WrlLogDialog::showTime() {
+void LogDialog::showTime() {
     // WHY the marker: it is the whole confirmation that a contact went to WRL, in place of a status
     // line. The time beside it is the clock, still running.
     QString marker = QStringLiteral("(live)");
@@ -277,14 +292,14 @@ void WrlLogDialog::showTime() {
     m_utcLabel->setText(QStringLiteral("%1&nbsp;&nbsp;&nbsp;%2").arg(m_utc.toString("yyyy-MM-dd HH:mm:ss"), marker));
 }
 
-void WrlLogDialog::showRadioStatus() {
+void LogDialog::showRadioStatus() {
     if (m_blocker.isEmpty())
         showStatus(QString(), K4Styles::Dialog::StatusIdle);
     else
         showStatus(m_blocker, "");
 }
 
-void WrlLogDialog::onRadioChanged() {
+void LogDialog::onRadioChanged() {
     if (m_sending)
         return;
     // The frequency, band and mode shown and sent are the radio's. A blocker is shown as the radio
@@ -293,24 +308,24 @@ void WrlLogDialog::onRadioChanged() {
     showRadioStatus();
 }
 
-bool WrlLogDialog::eventFilter(QObject *watched, QEvent *event) {
+bool LogDialog::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_callEdit && event->type() == QEvent::MouseButtonPress)
         dismissLogged();
     return QDialog::eventFilter(watched, event);
 }
 
-void WrlLogDialog::dismissLogged() {
+void LogDialog::dismissLogged() {
     if (!m_showLogged)
         return;
     m_showLogged = false; // the next contact has begun
     showTime();
 }
 
-void WrlLogDialog::setRememberedDataMode(const QString &mode) {
+void LogDialog::setRememberedDataMode(const QString &mode) {
     m_rememberedDataMode = mode;
 }
 
-void WrlLogDialog::reject() {
+void LogDialog::reject() {
     // A request is on its way. Closing now would drop the answer, and with it whether the contact
     // was logged.
     if (m_sending)
@@ -318,7 +333,7 @@ void WrlLogDialog::reject() {
     QDialog::reject();
 }
 
-void WrlLogDialog::showStatus(const QString &text, const char *state) {
+void LogDialog::showStatus(const QString &text, const char *state) {
     const bool show = !text.isEmpty();
     const bool changed = show == m_statusLabel->isHidden();
     m_statusLabel->setText(text);
@@ -331,17 +346,18 @@ void WrlLogDialog::showStatus(const QString &text, const char *state) {
     }
 }
 
-void WrlLogDialog::setSending(bool sending) {
+void LogDialog::setSending(bool sending) {
     m_sending = sending;
     m_callEdit->setEnabled(!sending);
     m_modeCombo->setEnabled(!sending);
-    m_logbookCombo->setEnabled(!sending);
+    if (m_logbookCombo)
+        m_logbookCombo->setEnabled(!sending);
     m_noteEdit->setEnabled(!sending);
     m_submitBtn->setEnabled(!sending && m_blocker.isEmpty());
     m_closeBtn->setEnabled(!sending);
 }
 
-void WrlLogDialog::onSubmit() {
+void LogDialog::onSubmit() {
     if (m_sending)
         return;
     // The contact is what the radio and clock say at this instant.
@@ -350,7 +366,7 @@ void WrlLogDialog::onSubmit() {
     applyReading(readingFromRadio(), false);
     if (!m_blocker.isEmpty())
         return;
-    Wrl::Contact contact;
+    ExternalLog::Contact contact;
     contact.call = m_callEdit->text();
     contact.note = m_noteEdit->toPlainText();
     contact.freqHz = m_freqHz;
@@ -369,12 +385,16 @@ void WrlLogDialog::onSubmit() {
     setSending(true);
     showStatus(QString(), K4Styles::Dialog::StatusIdle);
     showTime(); // "(sending)", the time stopped at what is being sent
-    m_client->submit(RadioSettings::instance()->wrlApiKey(), m_logbookCombo->currentData().toString(), contact);
+    if (m_qrzClient) {
+        m_qrzClient->submit(RadioSettings::instance()->qrzApiKey(), contact);
+    } else {
+        m_wrlClient->submit(RadioSettings::instance()->wrlApiKey(), m_logbookCombo->currentData().toString(), contact);
+    }
 }
 
-void WrlLogDialog::onSubmitted(const Wrl::Result &result) {
+void LogDialog::onSubmitted(const ExternalLog::Result &result) {
     setSending(false);
-    const bool logged = result.outcome == Wrl::Outcome::Logged && !result.duplicate;
+    const bool logged = result.outcome == ExternalLog::Outcome::Logged && !result.duplicate;
     if (logged) {
         // Nothing is kept here. The logbook stays as picked: a run of contacts usually goes to one.
         m_callEdit->clear();

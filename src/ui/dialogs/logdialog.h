@@ -1,8 +1,8 @@
-#ifndef WRLLOGDIALOG_H
-#define WRLLOGDIALOG_H
+#ifndef LOGDIALOG_H
+#define LOGDIALOG_H
 
 #include "models/radiostate.h"
-#include "network/wrlprotocol.h"
+#include "network/externallog.h"
 
 #include <QDateTime>
 #include <QDialog>
@@ -14,32 +14,33 @@ class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
+class QrzClient;
 class WrlClient;
 
 /**
- * @brief "Log to WRL" dialog, opened by the bottom bar's LOG key. The operator types a
- *        callsign and a note and may pick another logbook; the frequency, band, mode and UTC
- *        time come from the radio and the clock and are shown, so what is sent is what is on
- *        screen. Submit sends one contact. Once WRL acknowledges it that is the end of it:
- *        nothing is kept locally.
+ * @brief The log dialog, opened by the bottom bar's LOG key, for whichever external logger is active
+ *        (World Radio League or QRZ). The operator types a callsign and a note (and, for WRL, may
+ *        pick another logbook); the frequency, band, mode and UTC time come from the radio and the
+ *        clock and are shown, so what is sent is what is on screen. Submit sends one contact. Once
+ *        the service acknowledges it that is the end of it: nothing is kept locally.
  *
  * Always live. The window follows the radio and the clock, typed callsign or not, so the timestamp
- * WRL gets is the moment Submit is pressed. Once WRL logs the contact the call and note are emptied
- * (the logbook choice is kept) and the UTC row's marker reads "logged" in green in place of "live",
- * until the callsign field is clicked or typed in.
+ * the service gets is the moment Submit is pressed. Once the contact is logged the call and note are
+ * emptied (the logbook choice is kept) and the UTC row's marker reads "logged" in green in place of
+ * "live", until the callsign field is clicked or typed in.
  *
  * Not modal: it may stay open while the operator works the radio. MainWindow keeps one at most
  * and raises it when LOG is pressed again. Deletes itself when closed. It cannot be closed while a request is
  * running, so the reply never arrives at a dead dialog. A failed or unconfirmed submit leaves the
  * fields as typed so the operator can send again; an unconfirmed one is never retried by itself.
  */
-class WrlLogDialog : public QDialog {
+class LogDialog : public QDialog {
     Q_OBJECT
 
 public:
     /// @p rememberedDataMode: the data mode last submitted (FT4, JS8, ...), offered when the radio
     /// is in DATA; empty means FT8. MainWindow keeps it and forgets it when the radio leaves DATA.
-    WrlLogDialog(RadioState *radioState, const QString &rememberedDataMode, QWidget *parent = nullptr);
+    LogDialog(RadioState *radioState, const QString &rememberedDataMode, QWidget *parent = nullptr);
 
     /// The mode the contact is made in: VFO B's with split on (the transmit side), else VFO A's.
     static RadioState::Mode transmitMode(const RadioState *radioState);
@@ -78,11 +79,15 @@ private:
     void onRadioChanged(); // any radio signal that can change frequency, band or mode
     void dismissLogged();  // back to "(live)" once the next contact begins
     void onSubmit();
-    void onSubmitted(const Wrl::Result &result);
+    void onSubmitted(const ExternalLog::Result &result);
     void setSending(bool sending);
     void showStatus(const QString &text, const char *state);
 
-    WrlClient *m_client = nullptr;
+    // Only the active service's client exists. The service is read on open, so a dialog left open
+    // while the operator switches loggers keeps sending to the one named in its title.
+    ExternalLog::Service m_service = ExternalLog::Service::Wrl;
+    WrlClient *m_wrlClient = nullptr;
+    QrzClient *m_qrzClient = nullptr;
     QPointer<RadioState> m_radioState; // MainWindow's
     QString m_rememberedDataMode;      // as MainWindow passed it, then as submitted here
 
@@ -94,14 +99,14 @@ private:
     QString m_band;
     QDateTime m_utc;
     QString m_blocker;                // why nothing can be sent right now, empty when something can
-    QString m_myGrid;                 // Station page grid; sent only when Wrl::isValidGrid
+    QString m_myGrid;                 // Station page grid; sent only when ExternalLog::isValidGrid
     QString m_radioModeText;          // the mode as the radio settles it; empty in DATA-A / AFSK-A
     bool m_operatorPicksMode = false; // DATA-A or AFSK-A: the combo is shown and its text sent
 
     QLineEdit *m_callEdit = nullptr;
     QLabel *m_modeLabel = nullptr;       // the radio's mode, when it settles it
     QComboBox *m_modeCombo = nullptr;    // DATA-A / AFSK-A only
-    QComboBox *m_logbookCombo = nullptr; // per contact; starts on the External Loggers choice
+    QComboBox *m_logbookCombo = nullptr; // WRL only (a QRZ key is one logbook); starts on the External Loggers choice
     QPlainTextEdit *m_noteEdit = nullptr;
     QLabel *m_freqLabel = nullptr;
     QLabel *m_utcLabel = nullptr;
@@ -111,4 +116,4 @@ private:
     bool m_sending = false;
 };
 
-#endif // WRLLOGDIALOG_H
+#endif // LOGDIALOG_H

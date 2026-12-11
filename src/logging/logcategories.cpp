@@ -39,6 +39,7 @@ Q_LOGGING_CATEGORY(lcTciWs, "qk4.tci.ws", QtInfoMsg)
 Q_LOGGING_CATEGORY(lcDxCluster, "qk4.dxcluster", QtInfoMsg)
 Q_LOGGING_CATEGORY(lcKpa1500, "qk4.kpa1500", QtInfoMsg)
 Q_LOGGING_CATEGORY(lcWrl, "qk4.wrl", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcQrz, "qk4.qrz", QtInfoMsg)
 Q_LOGGING_CATEGORY(lcKpa1500Ui, "qk4.kpa1500.ui", QtInfoMsg)
 
 Q_LOGGING_CATEGORY(lcSpectrum, "qk4.spectrum", QtInfoMsg)
@@ -82,6 +83,7 @@ const std::vector<CategoryFn> &allCategories() {
         lcKpa1500,
         lcKpa1500Ui,
         lcWrl,
+        lcQrz,
         lcSpectrum,
         lcSpectrumRender,
         lcSpectrumMiniPan,

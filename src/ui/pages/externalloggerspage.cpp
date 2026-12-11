@@ -1,5 +1,6 @@
 #include "ui/pages/externalloggerspage.h"
 
+#include "network/qrzclient.h"
 #include "network/wrlclient.h"
 #include "settings/radiosettings.h"
 #include "ui/pages/optionspagelayout.h"
@@ -10,7 +11,9 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QHBoxLayout>
 #include <QPushButton>
+#include <QButtonGroup>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -23,10 +26,34 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     namespace D = K4Styles::Dimensions;
     RadioSettings *settings = RadioSettings::instance();
     m_client = new WrlClient(this);
+    m_qrzClient = new QrzClient(this);
 
     auto *layout = OptionsPageLayout::createPage(this);
     OptionsPageLayout::addTitle(layout, this, "External Loggers");
-    auto *form = OptionsPageLayout::addForm(layout);
+
+    // One logger is active at a time; the radio buttons choose which frame is shown.
+    auto *choiceRow = new QHBoxLayout();
+    m_wrlRadio = new QPushButton("World Radio League", this);
+    m_qrzRadio = new QPushButton("QRZ Logbook", this);
+    auto *group = new QButtonGroup(this); // exclusive: one logger is active
+    for (QPushButton *radio : {m_wrlRadio, m_qrzRadio}) {
+        radio->setCheckable(true);
+        radio->setCursor(Qt::PointingHandCursor);
+        radio->setStyleSheet(K4Styles::radioButton());
+        group->addButton(radio);
+        choiceRow->addWidget(radio);
+    }
+    choiceRow->addStretch();
+    layout->addLayout(choiceRow);
+    const bool qrzActive = settings->activeExternalLogger() == ExternalLog::Service::Qrz;
+    m_wrlRadio->setChecked(!qrzActive);
+    m_qrzRadio->setChecked(qrzActive);
+
+    m_wrlFrame = new QWidget(this);
+    auto *wrlLayout = new QVBoxLayout(m_wrlFrame);
+    wrlLayout->setContentsMargins(0, 0, 0, 0);
+    auto *form = OptionsPageLayout::addForm(wrlLayout);
+    layout->addWidget(m_wrlFrame);
 
     OptionsPageLayout::addSection(form, this, "World Radio League");
 
@@ -68,7 +95,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     m_statusLabel->setSizePolicy(statusPolicy);
     m_statusLabel->setMaximumWidth(D::OptionsFieldMaxWidth);
     OptionsPageLayout::addRow(form, this, "Status", m_statusLabel);
-    setStatus(settings->wrlApiKey().isEmpty() ? "No API key" : "Not checked", K4Styles::Dialog::StatusIdle);
+    setStatus(m_statusLabel, settings->wrlApiKey().isEmpty() ? "No API key" : "Not checked", K4Styles::Dialog::StatusIdle);
 
     m_logbookCombo = new QComboBox(this);
     m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
@@ -79,8 +106,18 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
                                     "Validate lists your logbooks. \"Account default\" lets WRL choose; it refuses "
                                     "the contact if you have several logbooks and no default.");
 
+    buildQrzFrame(layout);
     layout->addStretch();
+    m_wrlFrame->setVisible(!qrzActive);
+    m_qrzFrame->setVisible(qrzActive);
 
+    connect(m_wrlRadio, &QPushButton::toggled, this, [this](bool wrlOn) {
+        // Both buttons toggle on a switch; the one that turned on names the new service.
+        RadioSettings::instance()->setActiveExternalLogger(wrlOn ? ExternalLog::Service::Wrl
+                                                                 : ExternalLog::Service::Qrz);
+        m_wrlFrame->setVisible(wrlOn);
+        m_qrzFrame->setVisible(!wrlOn);
+    });
     connect(m_enabledCheck, &QCheckBox::toggled, this, [](bool on) { RadioSettings::instance()->setWrlEnabled(on); });
     connect(m_apiKeyEdit, &QLineEdit::editingFinished, this, &ExternalLoggersPage::commitApiKey);
     connect(m_validateBtn, &QPushButton::clicked, this, &ExternalLoggersPage::onValidateClicked);
@@ -92,9 +129,80 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     });
 }
 
-void ExternalLoggersPage::setStatus(const QString &text, const char *state) {
-    m_statusLabel->setText(text);
-    K4Styles::setStyleState(m_statusLabel, K4Styles::StateProperty, QString::fromLatin1(state));
+void ExternalLoggersPage::setStatus(QLabel *label, const QString &text, const char *state) {
+    label->setText(text);
+    K4Styles::setStyleState(label, K4Styles::StateProperty, QString::fromLatin1(state));
+}
+
+void ExternalLoggersPage::buildQrzFrame(QVBoxLayout *layout) {
+    namespace D = K4Styles::Dimensions;
+    RadioSettings *settings = RadioSettings::instance();
+
+    m_qrzFrame = new QWidget(this);
+    auto *frameLayout = new QVBoxLayout(m_qrzFrame);
+    frameLayout->setContentsMargins(0, 0, 0, 0);
+    auto *form = OptionsPageLayout::addForm(frameLayout);
+    layout->addWidget(m_qrzFrame);
+
+    OptionsPageLayout::addSection(form, this, "QRZ Logbook");
+
+    m_qrzEnabledCheck = new QCheckBox("Enable QRZ Logbook", this);
+    m_qrzEnabledCheck->setStyleSheet(K4Styles::Dialog::checkBox());
+    m_qrzEnabledCheck->setChecked(settings->qrzEnabled());
+    form->addRow(QString(), m_qrzEnabledCheck);
+    OptionsPageLayout::addFieldHelp(
+        form, this,
+        "Adds a LOG key to the bottom bar. It sends one contact at a time to your QRZ logbook: the "
+        "callsign and note you type, with the frequency, mode and UTC time from the radio.");
+
+    m_qrzKeyEdit = new QLineEdit(this);
+    m_qrzKeyEdit->setStyleSheet(K4Styles::Dialog::lineEdit());
+    m_qrzKeyEdit->setEchoMode(QLineEdit::Password);
+    m_qrzKeyEdit->setPlaceholderText("Logbook API key");
+    m_qrzKeyEdit->setText(settings->qrzApiKey());
+    OptionsPageLayout::capWidth(m_qrzKeyEdit, D::OptionsFieldMaxWidth);
+    OptionsPageLayout::addRow(form, this, "API Key", m_qrzKeyEdit);
+    OptionsPageLayout::addFieldHelp(form, this,
+                                    "Find it on qrz.com in your logbook's Settings > API. A key belongs to one "
+                                    "logbook (your callsign's), so there is none to choose. It is stored on this "
+                                    "computer only lightly obfuscated, not encrypted.");
+
+    m_qrzValidateBtn = new QPushButton("Validate", this);
+    m_qrzValidateBtn->setStyleSheet(K4Styles::Dialog::actionButtonSmall());
+    m_qrzValidateBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_qrzValidateBtn->setCursor(Qt::PointingHandCursor);
+    form->addRow(QString(), m_qrzValidateBtn);
+
+    m_qrzStatusLabel = new QLabel(this);
+    m_qrzStatusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
+    m_qrzStatusLabel->setWordWrap(true);
+    OptionsPageLayout::addRow(form, this, "Status", m_qrzStatusLabel);
+    setStatus(m_qrzStatusLabel, settings->qrzApiKey().isEmpty() ? "No API key" : "Not checked",
+              K4Styles::Dialog::StatusIdle);
+
+    connect(m_qrzEnabledCheck, &QCheckBox::toggled, this, [](bool on) { RadioSettings::instance()->setQrzEnabled(on); });
+    connect(m_qrzKeyEdit, &QLineEdit::editingFinished, this, &ExternalLoggersPage::commitQrzKey);
+    connect(m_qrzValidateBtn, &QPushButton::clicked, this, &ExternalLoggersPage::onQrzValidateClicked);
+    connect(m_qrzClient, &QrzClient::validated, this, [this](bool ok, const QString &message) {
+        m_qrzValidateBtn->setEnabled(true);
+        setStatus(m_qrzStatusLabel, message, ok ? K4Styles::Dialog::StatusOk : "");
+    });
+}
+
+void ExternalLoggersPage::commitQrzKey() {
+    const QString before = RadioSettings::instance()->qrzApiKey();
+    RadioSettings::instance()->setQrzApiKey(m_qrzKeyEdit->text());
+    if (RadioSettings::instance()->qrzApiKey() == before)
+        return;
+    setStatus(m_qrzStatusLabel, RadioSettings::instance()->qrzApiKey().isEmpty() ? "No API key" : "Not checked",
+              K4Styles::Dialog::StatusIdle);
+}
+
+void ExternalLoggersPage::onQrzValidateClicked() {
+    commitQrzKey();
+    m_qrzValidateBtn->setEnabled(false);
+    setStatus(m_qrzStatusLabel, "Checking...", K4Styles::Dialog::StatusIdle);
+    m_qrzClient->validate(RadioSettings::instance()->qrzApiKey(), RadioSettings::instance()->callSign());
 }
 
 void ExternalLoggersPage::commitApiKey() {
@@ -104,21 +212,21 @@ void ExternalLoggersPage::commitApiKey() {
         return;
     // The key changed, so the logbook choice was forgotten and nothing is checked yet.
     showLogbooks({});
-    setStatus(RadioSettings::instance()->wrlApiKey().isEmpty() ? "No API key" : "Not checked",
+    setStatus(m_statusLabel, RadioSettings::instance()->wrlApiKey().isEmpty() ? "No API key" : "Not checked",
               K4Styles::Dialog::StatusIdle);
 }
 
 void ExternalLoggersPage::onValidateClicked() {
     commitApiKey();
     m_validateBtn->setEnabled(false);
-    setStatus("Checking...", K4Styles::Dialog::StatusIdle);
+    setStatus(m_statusLabel, "Checking...", K4Styles::Dialog::StatusIdle);
     m_client->validate(RadioSettings::instance()->wrlApiKey());
 }
 
 void ExternalLoggersPage::onValidated(bool ok, const QString &message, const QVector<Wrl::Logbook> &logbooks) {
     m_validateBtn->setEnabled(true);
     if (!ok) {
-        setStatus(message, "");
+        setStatus(m_statusLabel, message, "");
         return;
     }
     RadioSettings::instance()->setWrlLogbooks(logbooks); // the LOG dialog offers these too
@@ -131,11 +239,11 @@ void ExternalLoggersPage::onValidated(bool ok, const QString &message, const QVe
         RadioSettings::instance()->setWrlLogbook(QString(), QString());
     showLogbooks(logbooks);
     if (savedGone) {
-        setStatus(message + " Your saved logbook is gone from WRL; using the account default.",
+        setStatus(m_statusLabel, message + " Your saved logbook is gone from WRL; using the account default.",
                   K4Styles::Dialog::StatusOk);
         return;
     }
-    setStatus(message, K4Styles::Dialog::StatusOk);
+    setStatus(m_statusLabel, message, K4Styles::Dialog::StatusOk);
 }
 
 void ExternalLoggersPage::showLogbooks(const QVector<Wrl::Logbook> &logbooks) {

@@ -28,7 +28,7 @@
 #include "controllers/memorybuttonscontroller.h"
 #include "controllers/popupmanager.h"
 #include "ui/dialogs/optionsdialog.h"
-#include "ui/dialogs/wrllogdialog.h"
+#include "ui/dialogs/logdialog.h"
 #include "ui/widgets/notificationwidget.h"
 #include "ui/widgets/vforowwidget.h"
 #include "ui/widgets/filterindicatorwidget.h"
@@ -769,29 +769,29 @@ void MainWindow::setupUi() {
     connect(m_bottomMenuBar, &BottomMenuBar::subRxClicked, this, &MainWindow::toggleSubRxPopup);
     connect(m_bottomMenuBar, &BottomMenuBar::txClicked, this, &MainWindow::toggleTxPopup);
 
-    // LOG (World Radio League): offered only while it is enabled and has a key. The dialog is not
+    // LOG (the active external logger): offered only while it is enabled and has a key. The dialog is not
     // modal and deletes itself when closed; while one is open, LOG brings it forward instead of
     // opening a second.
-    m_bottomMenuBar->setLogVisible(RadioSettings::instance()->wrlReady());
-    connect(RadioSettings::instance(), &RadioSettings::wrlSettingsChanged, this,
-            [this]() { m_bottomMenuBar->setLogVisible(RadioSettings::instance()->wrlReady()); });
+    m_bottomMenuBar->setLogVisible(RadioSettings::instance()->externalLoggerReady());
+    connect(RadioSettings::instance(), &RadioSettings::externalLoggerSettingsChanged, this,
+            [this]() { m_bottomMenuBar->setLogVisible(RadioSettings::instance()->externalLoggerReady()); });
     connect(m_bottomMenuBar, &BottomMenuBar::logClicked, this, [this]() {
-        if (!m_wrlLogDialog) {
-            m_wrlLogDialog = new WrlLogDialog(m_radioState, m_wrlDataMode, this);
-            connect(m_wrlLogDialog, &WrlLogDialog::dataModeSubmitted, this,
-                    [this](const QString &mode) { m_wrlDataMode = mode; });
-            m_wrlLogDialog->show();
+        if (!m_logDialog) {
+            m_logDialog = new LogDialog(m_radioState, m_logDataMode, this);
+            connect(m_logDialog, &LogDialog::dataModeSubmitted, this,
+                    [this](const QString &mode) { m_logDataMode = mode; });
+            m_logDialog->show();
         }
-        m_wrlLogDialog->raise();
-        m_wrlLogDialog->activateWindow();
+        m_logDialog->raise();
+        m_logDialog->activateWindow();
     });
     // The remembered data mode lasts only while the radio stays in DATA, in an open dialog too.
     const auto forgetDataModeOutsideData = [this]() {
-        if (WrlLogDialog::isDataMode(WrlLogDialog::transmitMode(m_radioState)))
+        if (LogDialog::isDataMode(LogDialog::transmitMode(m_radioState)))
             return;
-        m_wrlDataMode.clear();
-        if (m_wrlLogDialog)
-            m_wrlLogDialog->setRememberedDataMode(QString());
+        m_logDataMode.clear();
+        if (m_logDialog)
+            m_logDialog->setRememberedDataMode(QString());
     };
     connect(m_radioState, &RadioState::modeChanged, this, forgetDataModeOutsideData);
     connect(m_radioState, &RadioState::modeBChanged, this, forgetDataModeOutsideData);

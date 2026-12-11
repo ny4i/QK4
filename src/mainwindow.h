@@ -39,7 +39,7 @@ class CwController;
 class DevicePttController;
 class DxClusterController;
 class KPA1500UiController;
-class WrlLogDialog;
+class LogDialog;
 class CatServer;
 class TciController;
 class OptionsDialog;
@@ -126,8 +126,8 @@ private:
     RadioState *m_radioState = nullptr;
     // WRL Log...: the data mode last submitted (FT4, JS8...), offered again until the radio leaves
     // DATA. Session only, never saved.
-    QString m_wrlDataMode;
-    QPointer<WrlLogDialog> m_wrlLogDialog; // the one open LOG dialog, null when closed
+    QString m_logDataMode;
+    QPointer<LogDialog> m_logDialog; // the one open LOG dialog, null when closed
 
     // Audio controller owns AudioEngine, Opus codecs, audio thread, and PTT state
     AudioController *m_audioController = nullptr;

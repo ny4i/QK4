@@ -389,6 +389,26 @@ void RadioSettings::setQth(const QString &qth) {
     m_settings.sync();
 }
 
+ExternalLog::Service RadioSettings::activeExternalLogger() const {
+    return m_settings.value("externalLoggers/active").toString() == QLatin1String("qrz") ? ExternalLog::Service::Qrz
+                                                                                      : ExternalLog::Service::Wrl;
+}
+
+void RadioSettings::setActiveExternalLogger(ExternalLog::Service service) {
+    if (activeExternalLogger() != service) {
+        m_settings.setValue("externalLoggers/active",
+                            service == ExternalLog::Service::Qrz ? QStringLiteral("qrz") : QStringLiteral("wrl"));
+        m_settings.sync();
+        emit externalLoggerSettingsChanged();
+    }
+}
+
+bool RadioSettings::externalLoggerReady() const {
+    if (activeExternalLogger() == ExternalLog::Service::Qrz)
+        return qrzEnabled() && !qrzApiKey().isEmpty();
+    return wrlEnabled() && !wrlApiKey().isEmpty();
+}
+
 bool RadioSettings::wrlEnabled() const {
     return m_settings.value("externalLoggers/wrl/enabled", false).toBool();
 }
@@ -397,7 +417,7 @@ void RadioSettings::setWrlEnabled(bool enabled) {
     if (wrlEnabled() != enabled) {
         m_settings.setValue("externalLoggers/wrl/enabled", enabled);
         m_settings.sync();
-        emit wrlSettingsChanged();
+        emit externalLoggerSettingsChanged();
     }
 }
 
@@ -417,7 +437,7 @@ void RadioSettings::setWrlApiKey(const QString &apiKey) {
     m_settings.remove("externalLoggers/wrl/logbookIds");
     m_settings.remove("externalLoggers/wrl/logbookNames");
     m_settings.sync();
-    emit wrlSettingsChanged();
+    emit externalLoggerSettingsChanged();
 }
 
 QString RadioSettings::wrlLogbookId() const {
@@ -434,7 +454,7 @@ void RadioSettings::setWrlLogbook(const QString &id, const QString &name) {
     m_settings.setValue("externalLoggers/wrl/logbookId", id);
     m_settings.setValue("externalLoggers/wrl/logbookName", name);
     m_settings.sync();
-    emit wrlSettingsChanged();
+    emit externalLoggerSettingsChanged();
 }
 
 QVector<Wrl::Logbook> RadioSettings::wrlLogbooks() const {
@@ -458,8 +478,30 @@ void RadioSettings::setWrlLogbooks(const QVector<Wrl::Logbook> &logbooks) {
     m_settings.sync();
 }
 
-bool RadioSettings::wrlReady() const {
-    return wrlEnabled() && !wrlApiKey().isEmpty();
+bool RadioSettings::qrzEnabled() const {
+    return m_settings.value("externalLoggers/qrz/enabled", false).toBool();
+}
+
+void RadioSettings::setQrzEnabled(bool enabled) {
+    if (qrzEnabled() != enabled) {
+        m_settings.setValue("externalLoggers/qrz/enabled", enabled);
+        m_settings.sync();
+        emit externalLoggerSettingsChanged();
+    }
+}
+
+QString RadioSettings::qrzApiKey() const {
+    return deobfuscatePassword(m_settings.value("externalLoggers/qrz/apiKey").toString());
+}
+
+void RadioSettings::setQrzApiKey(const QString &apiKey) {
+    const QString key = apiKey.trimmed();
+    if (qrzApiKey() == key)
+        return;
+    Logging::registerSecret(key);
+    m_settings.setValue("externalLoggers/qrz/apiKey", obfuscatePassword(key));
+    m_settings.sync();
+    emit externalLoggerSettingsChanged();
 }
 
 bool RadioSettings::bandPlanOverlayEnabled() const {
@@ -997,6 +1039,7 @@ DxClusterEntry RadioSettings::sanitized(DxClusterEntry entry) {
 
 void RadioSettings::load() {
     Logging::registerSecret(wrlApiKey());
+    Logging::registerSecret(qrzApiKey());
     int count = m_settings.beginReadArray("radios");
     m_radios.clear();
     for (int i = 0; i < count; ++i) {
