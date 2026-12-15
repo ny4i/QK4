@@ -95,6 +95,11 @@ add_library(qk4_test_common STATIC
     ${CMAKE_SOURCE_DIR}/src/network/dxclusterclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/protocol.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/radiosettings.cpp
+    # FakeSecureStore, and a stub defaultSecureStore() that is never actually reached (see
+    # securestore.h) - so radiosettings.cpp's one real-build dependency on QtKeychain never
+    # reaches the test binaries, the same reason this target skips Svg/SerialPort/Multimedia.
+    ${CMAKE_SOURCE_DIR}/src/settings/securestore.cpp
+    ${CMAKE_SOURCE_DIR}/src/settings/securestore_test_stub.cpp
     ${CMAKE_SOURCE_DIR}/src/dsp/waterfallgeometry.cpp
 )
 target_include_directories(qk4_test_common PUBLIC ${CMAKE_SOURCE_DIR}/src)

@@ -5,9 +5,11 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <memory>
 
 #include "dsp/waterfallgeometry.h"
 #include "settings/radiosettings.h"
+#include "settings/securestore.h"
 
 // RadioSettings: the "connect at startup" rule.
 //
@@ -35,6 +37,17 @@
 // twice: a probe proves the redirect took effect before anything writes, and cleanupTestCase
 // asserts the real preferences file is byte-for-byte as it was when the suite started.
 // ============================================================================================
+// Mirrors radiosettings.cpp's old (pre-SecureStore) obfuscatePassword() exactly, only to
+// prove migrateApiKeyIfNeeded() still reads a key written by every QK4 build before this
+// one. Not a public API - there is nothing else this format is for.
+QString oldObfuscatedApiKeyFormat(const QString &plain) {
+    static const QByteArray key = "K4RemoteObfuscation";
+    QByteArray utf8 = plain.toUtf8();
+    for (int i = 0; i < utf8.size(); ++i)
+        utf8[i] = utf8[i] ^ key[i % key.size()];
+    return QStringLiteral("obf:") + QString::fromLatin1(utf8.toBase64());
+}
+
 class TestRadioSettings : public QObject {
     Q_OBJECT
 
@@ -46,6 +59,9 @@ private:
     // What the singleton loaded from the hand-edited file written in initTestCase - captured there,
     // because the singleton loads once and init() clears the radio list before every test.
     QVariantMap m_loaded;
+    // Owned by the singleton once installSecureStoreForTesting() hands it over; kept here, raw,
+    // only so tests can inspect exactly what RadioSettings wrote without a real OS keychain.
+    FakeSecureStore *m_fakeSecureStore = nullptr;
 
     RadioEntry makeRadio(const QString &name, const QString &host) const {
         RadioEntry e;
@@ -71,6 +87,11 @@ private slots:
         QVERIFY2(m_tempDir.isValid(), "no temporary directory; refusing to run against real settings");
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_tempDir.path());
+        // Same rule, same reason, for the WRL/QRZ API keys: they no longer live in m_settings at
+        // all, so redirecting QSettings alone would not stop this suite reaching a real OS keychain.
+        auto fakeSecureStore = std::make_unique<FakeSecureStore>();
+        m_fakeSecureStore = fakeSecureStore.get();
+        RadioSettings::installSecureStoreForTesting(std::move(fakeSecureStore));
 
         // Prove the redirect took, BEFORE a single write. If this ever fails the suite stops here
         // rather than quietly deleting somebody's radios.
@@ -95,6 +116,12 @@ private slots:
             raw.setValue(QStringLiteral("halikey/sidetoneVolume"), 500);
             raw.setValue(QStringLiteral("halikey/deviceType"), 7);
             raw.setValue(QStringLiteral("kpodPlus/encodeMode"), 9);
+            // Written in the OLD format, by hand, before the singleton exists - the same way a real
+            // settings file left over from before this change would have it.
+            raw.setValue(QStringLiteral("externalLoggers/wrl/apiKey"),
+                         oldObfuscatedApiKeyFormat(QStringLiteral("old-wrl-secret")));
+            raw.setValue(QStringLiteral("externalLoggers/qrz/apiKey"),
+                         oldObfuscatedApiKeyFormat(QStringLiteral("old-qrz-secret")));
             raw.beginWriteArray(QStringLiteral("radios"));
             raw.setArrayIndex(0);
             raw.setValue(QStringLiteral("name"), QStringLiteral("Wrapped"));
@@ -179,6 +206,31 @@ private slots:
     void aRadioEntryHasAPortByDefault() {
         const RadioEntry r;
         QCOMPARE(r.port, K4Protocol::DEFAULT_PORT);
+    }
+
+    // The old obfuscated values written in initTestCase, BEFORE the singleton existed, must have
+    // moved into the secure store on that first load() - and the old QSettings keys must be gone,
+    // so a settings backup made after this build runs never carries the key in the clear-ish form.
+    void wrlAndQrzApiKeysMigrateFromTheOldObfuscatedSetting() {
+        RadioSettings *s = RadioSettings::instance();
+        QCOMPARE(s->wrlApiKey(), QStringLiteral("old-wrl-secret"));
+        QCOMPARE(s->qrzApiKey(), QStringLiteral("old-qrz-secret"));
+        QCOMPARE(m_fakeSecureStore->raw().value(QStringLiteral("wrl-api-key")), QStringLiteral("old-wrl-secret"));
+        QCOMPARE(m_fakeSecureStore->raw().value(QStringLiteral("qrz-api-key")), QStringLiteral("old-qrz-secret"));
+        const QSettings after(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("QK4"),
+                              QStringLiteral("QK4"));
+        QVERIFY(!after.contains(QStringLiteral("externalLoggers/wrl/apiKey")));
+        QVERIFY(!after.contains(QStringLiteral("externalLoggers/qrz/apiKey")));
+    }
+
+    void settingAWrlApiKeyReplacesItAndClearingRemovesIt() {
+        RadioSettings *s = RadioSettings::instance();
+        s->setWrlApiKey(QStringLiteral("new-wrl-secret"));
+        QCOMPARE(s->wrlApiKey(), QStringLiteral("new-wrl-secret"));
+        QCOMPARE(m_fakeSecureStore->raw().value(QStringLiteral("wrl-api-key")), QStringLiteral("new-wrl-secret"));
+        s->setWrlApiKey(QString());
+        QCOMPARE(s->wrlApiKey(), QString());
+        QVERIFY(!m_fakeSecureStore->raw().contains(QStringLiteral("wrl-api-key")));
     }
 
     void cleanupTestCase() {

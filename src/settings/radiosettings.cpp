@@ -8,6 +8,7 @@
 #include <numeric>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 // Starting point for the TCI transmit level: 25% on the cubic curve is 0.0156x, measured on a K4 as
 // keeping ALC at or below 5 on an injected signal, WITH WSJT-X'S OWN OUTPUT AT 80%.
@@ -78,6 +79,21 @@ int halikeyDeviceTypeIndex(qint64 type) {
     return static_cast<int>(std::clamp<qint64>(type, 0, 1)); // 0 = V1.4 serial, 1 = MIDI
 }
 
+// Set only by RadioSettings::installSecureStoreForTesting(), and only consumed once, by
+// the next construction of the singleton - the same one-shot handoff QSettings's own
+// redirect (QSettings::setDefaultFormat, set in initTestCase) relies on.
+std::unique_ptr<SecureStore> &testSecureStoreSlot() {
+    static std::unique_ptr<SecureStore> slot;
+    return slot;
+}
+
+std::unique_ptr<SecureStore> takeSecureStore() {
+    std::unique_ptr<SecureStore> &slot = testSecureStoreSlot();
+    if (slot)
+        return std::move(slot);
+    return defaultSecureStore();
+}
+
 int halikeyKeyerModeIndex(qint64 mode) {
     return static_cast<int>(std::clamp<qint64>(mode, 0, 2));
 }
@@ -113,6 +129,10 @@ RadioSettings *RadioSettings::instance() {
     return &instance;
 }
 
+void RadioSettings::installSecureStoreForTesting(std::unique_ptr<SecureStore> store) {
+    testSecureStoreSlot() = std::move(store);
+}
+
 RadioSettings::RadioSettings(QObject *parent)
     : QObject(parent), m_lastSelectedIndex(-1), m_kpodEnabled(false),
       // Same store as QSettings("QK4", "QK4") - on every platform the two resolve to the identical
@@ -123,7 +143,8 @@ RadioSettings::RadioSettings(QObject *parent)
       // CFPreferences domain. A test therefore had NO way to point this singleton anywhere else,
       // and one that tried ran against a developer's real preferences and deleted every saved
       // radio. Spelling the format out is the whole fix: setDefaultFormat() now reaches this.
-      m_settings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("QK4"), QStringLiteral("QK4")) {
+      m_settings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("QK4"), QStringLiteral("QK4")),
+      m_secureStore(takeSecureStore()) {
     load();
 }
 
@@ -391,7 +412,7 @@ void RadioSettings::setQth(const QString &qth) {
 
 ExternalLog::Service RadioSettings::activeExternalLogger() const {
     return m_settings.value("externalLoggers/active").toString() == QLatin1String("qrz") ? ExternalLog::Service::Qrz
-                                                                                      : ExternalLog::Service::Wrl;
+                                                                                         : ExternalLog::Service::Wrl;
 }
 
 void RadioSettings::setActiveExternalLogger(ExternalLog::Service service) {
@@ -422,7 +443,9 @@ void RadioSettings::setWrlEnabled(bool enabled) {
 }
 
 QString RadioSettings::wrlApiKey() const {
-    return deobfuscatePassword(m_settings.value("externalLoggers/wrl/apiKey").toString());
+    if (!m_wrlApiKeyCache.has_value())
+        m_wrlApiKeyCache = m_secureStore->retrieve(QStringLiteral("wrl-api-key")).value_or(QString());
+    return *m_wrlApiKeyCache;
 }
 
 void RadioSettings::setWrlApiKey(const QString &apiKey) {
@@ -430,7 +453,11 @@ void RadioSettings::setWrlApiKey(const QString &apiKey) {
     if (wrlApiKey() == key)
         return;
     Logging::registerSecret(key);
-    m_settings.setValue("externalLoggers/wrl/apiKey", obfuscatePassword(key));
+    if (key.isEmpty())
+        m_secureStore->remove(QStringLiteral("wrl-api-key"));
+    else
+        m_secureStore->store(QStringLiteral("wrl-api-key"), key);
+    m_wrlApiKeyCache = key;
     // A logbook id belongs to the account the old key opened. Another key must pick again.
     m_settings.remove("externalLoggers/wrl/logbookId");
     m_settings.remove("externalLoggers/wrl/logbookName");
@@ -491,7 +518,9 @@ void RadioSettings::setQrzEnabled(bool enabled) {
 }
 
 QString RadioSettings::qrzApiKey() const {
-    return deobfuscatePassword(m_settings.value("externalLoggers/qrz/apiKey").toString());
+    if (!m_qrzApiKeyCache.has_value())
+        m_qrzApiKeyCache = m_secureStore->retrieve(QStringLiteral("qrz-api-key")).value_or(QString());
+    return *m_qrzApiKeyCache;
 }
 
 void RadioSettings::setQrzApiKey(const QString &apiKey) {
@@ -499,9 +528,25 @@ void RadioSettings::setQrzApiKey(const QString &apiKey) {
     if (qrzApiKey() == key)
         return;
     Logging::registerSecret(key);
-    m_settings.setValue("externalLoggers/qrz/apiKey", obfuscatePassword(key));
+    if (key.isEmpty())
+        m_secureStore->remove(QStringLiteral("qrz-api-key"));
+    else
+        m_secureStore->store(QStringLiteral("qrz-api-key"), key);
+    m_qrzApiKeyCache = key;
     m_settings.sync();
     emit externalLoggerSettingsChanged();
+}
+
+void RadioSettings::migrateApiKeyIfNeeded(const QString &oldSettingsKey, const QString &secureAccount) {
+    if (m_secureStore->retrieve(secureAccount).has_value())
+        return; // already migrated, or set fresh since - never overwrite with a stale value
+    const QString oldObfuscated = m_settings.value(oldSettingsKey).toString();
+    if (oldObfuscated.isEmpty())
+        return; // nothing to migrate
+    const QString plain = deobfuscatePassword(oldObfuscated);
+    if (!plain.isEmpty())
+        m_secureStore->store(secureAccount, plain);
+    m_settings.remove(oldSettingsKey);
 }
 
 bool RadioSettings::bandPlanOverlayEnabled() const {
@@ -1038,6 +1083,8 @@ DxClusterEntry RadioSettings::sanitized(DxClusterEntry entry) {
 }
 
 void RadioSettings::load() {
+    migrateApiKeyIfNeeded(QStringLiteral("externalLoggers/wrl/apiKey"), QStringLiteral("wrl-api-key"));
+    migrateApiKeyIfNeeded(QStringLiteral("externalLoggers/qrz/apiKey"), QStringLiteral("qrz-api-key"));
     Logging::registerSecret(wrlApiKey());
     Logging::registerSecret(qrzApiKey());
     int count = m_settings.beginReadArray("radios");

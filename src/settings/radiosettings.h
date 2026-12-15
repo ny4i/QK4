@@ -3,11 +3,14 @@
 
 #include "logging/logrules.h"
 #include "models/radiostate/spectrumdisplaystate.h"
+#include "settings/securestore.h"
 #include <QMap>
 #include <QObject>
 #include <QSettings>
 #include <QString>
 #include <QVector>
+#include <memory>
+#include <optional>
 
 #include "network/protocol.h"
 #include "network/externallog.h"
@@ -81,6 +84,13 @@ class RadioSettings : public QObject {
 
 public:
     static RadioSettings *instance();
+
+    // Test-only: install a fake secure store BEFORE instance() is first called anywhere
+    // in the process - this is a process-wide singleton with no per-instance constructor
+    // to inject through, the same rule QSettings::setDefaultFormat() already follows here.
+    // Ownership passes to the singleton at construction; calling this after instance()
+    // already exists has no effect.
+    static void installSecureStoreForTesting(std::unique_ptr<SecureStore> store);
 
     QVector<RadioEntry> radios() const;
 
@@ -197,9 +207,10 @@ public:
     int dxClusterSpotFontSize() const;
     void setDxClusterSpotFontSize(int sizePx);
 
-    // External loggers: World Radio League (Options > External Loggers). The API key is stored
-    // obfuscated, like a radio password, and registered with Logging::registerSecret().
-    // Exactly one external logger is active; the LOG key and the dialog send to it. WRL until chosen.
+    // External loggers: World Radio League (Options > External Loggers). The API key lives
+    // in the OS-native credential store (SecureStore, see securestore.h), not in QSettings,
+    // and is registered with Logging::registerSecret(). Exactly one external logger is
+    // active; the LOG key and the dialog send to it. WRL until chosen.
     ExternalLog::Service activeExternalLogger() const;
     void setActiveExternalLogger(ExternalLog::Service service);
     // Logging is offered (the LOG key) only when the active logger is enabled and has a key.
@@ -385,6 +396,16 @@ private:
     QStringList m_logBench; // session only, see logBench()
 
     QSettings m_settings;
+
+    // WRL/QRZ API keys: the OS-native credential store, not m_settings. Cached in memory
+    // after the first read so repeated calls (externalLoggerReady() runs often) don't hit
+    // the OS keychain every time; invalidated only by the matching setter.
+    std::unique_ptr<SecureStore> m_secureStore;
+    mutable std::optional<QString> m_wrlApiKeyCache;
+    mutable std::optional<QString> m_qrzApiKeyCache;
+    // Moves an old obfuscated QSettings value (if any) into m_secureStore, once, the first
+    // time this build runs with it. No-op once the secure store already has an entry.
+    void migrateApiKeyIfNeeded(const QString &oldSettingsKey, const QString &secureAccount);
 };
 
 #endif // RADIOSETTINGS_H

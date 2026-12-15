@@ -118,6 +118,7 @@ if(QK4_TESTS_ONLY)
     add_subdirectory(tests)
     return()
 endif()
+
 set(SOURCES
     src/main.cpp
     src/mainwindow.cpp
@@ -204,6 +205,8 @@ set(SOURCES
     src/dsp/waterfallgeometry.cpp
     src/utils/panelscale.cpp
     src/settings/radiosettings.cpp
+    src/settings/securestore.cpp
+    src/settings/securestore_qtkeychain.cpp
     src/settings/interfacescale.cpp
     src/logging/logcategories.cpp
     src/logging/logpaths.cpp
@@ -320,6 +323,43 @@ if(APPLE)
     list(APPEND SOURCES src/utils/rtscheduling_mac.mm)
     set_source_files_properties(src/utils/rtscheduling_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
+
+# QtKeychain: the OS-native credential store (Keychain / Credential Manager / Secret
+# Service) WRL/QRZ API keys live in - see docs/secure-storage-design.md. Deliberately not
+# needed by the QK4_TESTS_ONLY path above: tests use FakeSecureStore
+# (src/settings/securestore_test_stub.cpp, in tests/CMakeLists.txt's qk4_test_common), so
+# the weekly ThreadSanitizer job never needs to build or link it.
+#
+# VENDORED (third_party/qtkeychain, pinned to upstream tag 0.18.0 - MIT-style license, see
+# third_party/qtkeychain/COPYING), not found as a system package. A system qtkeychain
+# (Homebrew, vcpkg, apt) is built against WHATEVER Qt that package manager currently ships,
+# which on this project's own dev machine turned out to be a different Qt6Core build than
+# the one QK4 itself links (the Qt Online Installer's, per README's CMAKE_PREFIX_PATH) -
+# two different Qt6Core builds in one process is the same class of bug the macOS bundling
+# work fixed earlier (duplicate-framework warnings). Building from source against
+# whichever Qt CMAKE_PREFIX_PATH names removes that risk entirely, on every platform, and
+# removes the need to confirm packaging on vcpkg/apt at all. Static (BUILD_SHARED_LIBS
+# OFF), so there is nothing extra for macdeployqt/windeployqt to bundle.
+#
+# Must come after the APPLE block above: qtkeychain's keychain_apple.mm is Objective-C++,
+# and its own CMakeLists.txt does not call enable_language(OBJCXX) itself - it relies on
+# whoever add_subdirectory()s it to have already enabled the language, same as here.
+set(BUILD_TRANSLATIONS OFF CACHE BOOL "" FORCE)
+set(BUILD_TEST_APPLICATION OFF CACHE BOOL "" FORCE)
+set(BUILD_QTQUICK_DEMO OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+# QtKeychain's own CMakeLists.txt calls include(CTest), which defaults BUILD_TESTING to ON
+# (QK4 itself never sets this, using QK4_TESTS_ONLY/enable_testing() instead) and would
+# then add_subdirectory(autotest) - excluded when vendoring, so that call would fail.
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+# QtKeychain mocs its three Q_OBJECT headers itself (qt_wrap_cpp(), added straight to its
+# own SOURCES) rather than relying on autogen. AUTOMOC is ON directory-wide for QK4's own
+# targets; left on here too, CMake's Autogen would moc the same three headers again for
+# the qt6keychain target, defining its QMetaObject symbols twice - a link error, not a
+# harmless duplicate. Off for just this one add_subdirectory call, restored right after.
+set(CMAKE_AUTOMOC OFF)
+add_subdirectory(third_party/qtkeychain)
+set(CMAKE_AUTOMOC ON)
 
 set(HEADERS
     src/mainwindow.h
@@ -596,6 +636,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Qt6::Gui
     Qt6::Svg
     Qt6::SerialPort
+    qt6keychain
     ${OPUS_LIBRARIES}
     ${HIDAPI_LIBRARIES}
     ${LIBUSB_LIBRARIES}

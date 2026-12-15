@@ -72,6 +72,7 @@
     "--socket=fallback-x11",
     "--socket=pulseaudio",
     "--device=all",
-    "--env=PIPEWIRE_QUANTUM=64/48000"
+    "--env=PIPEWIRE_QUANTUM=64/48000",
+    "--talk-name=org.freedesktop.secrets"
   ]
 }
