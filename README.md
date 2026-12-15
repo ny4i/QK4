@@ -107,6 +107,7 @@ pinned version. `scripts/check-qt-version.sh --local` checks the Qt on your mach
 | libusb 1.0 | `brew install libusb` | from `vcpkg.json` | `libusb-1.0-0-dev` |
 | udev, pkg-config | — | — | `libudev-dev pkg-config` |
 | Audio / MIDI | Included with macOS | Included with Windows | `libasound2-dev libpulse-dev` |
+| Secret Service (API key storage) | Included with macOS (Keychain) | Included with Windows (Credential Manager) | `libsecret-1-dev` |
 
 ### macOS
 
@@ -169,7 +170,7 @@ aqtinstall does the same without an account.
 sudo apt install cmake g++ pkg-config pipx \
   libgl-dev libegl-dev libxkbcommon-dev \
   libopus-dev libhidapi-dev libusb-1.0-0-dev libssl-dev libudev-dev \
-  libasound2-dev libpulse-dev
+  libasound2-dev libpulse-dev libsecret-1-dev
 
 # Install the pinned Qt with aqtinstall (or use the Qt Online Installer)
 git clone https://github.com/mikeg-dal/QK4.git
