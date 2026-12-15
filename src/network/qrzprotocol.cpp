@@ -23,7 +23,14 @@ bool isPositiveNumber(const QString &text) {
 }
 
 bool reasonIsDuplicate(const QString &reason) {
-    // Only the word is matched, so a rewording of QRZ's sentence keeps working.
+    // Only the word is matched, so a rewording of QRZ's sentence keeps working. But a
+    // malformed-request complaint about a repeated ADIF field (observed in the wild as
+    // something like "Duplicate field: COMMENT") also contains the word, and is NOT a QSO
+    // QRZ already has - excluded so it reaches the operator as the real rejection reason
+    // instead of a false "QRZ already has this contact" (a source review, 2026-12-14,
+    // flagged the unqualified substring match as a false-positive risk; see tests below).
+    if (reason.contains(QLatin1String("field"), Qt::CaseInsensitive))
+        return false;
     return reason.contains(QLatin1String("duplicate"), Qt::CaseInsensitive);
 }
 
@@ -131,7 +138,8 @@ Result decodeInsertReply(int status, const QByteArray &body, const QString &apiK
     }
     if (status >= 300 && status < 400) {
         result.code = QStringLiteral("REDIRECT");
-        result.message = QStringLiteral("QRZ answered with a redirect, which QK4 does not follow (HTTP %1).").arg(status);
+        result.message =
+            QStringLiteral("QRZ answered with a redirect, which QK4 does not follow (HTTP %1).").arg(status);
         return result;
     }
     if (status >= 400 && status < 500) {
@@ -184,7 +192,8 @@ Result decodeInsertReply(int status, const QByteArray &body, const QString &apiK
     }
     result.outcome = Outcome::Uncertain;
     result.code = QStringLiteral("INVALID_RESPONSE");
-    result.message = uncertainText(kService, QStringLiteral("QRZ answered RESULT=%1").arg(scrubbed(reply.result, apiKey)));
+    result.message =
+        uncertainText(kService, QStringLiteral("QRZ answered RESULT=%1").arg(scrubbed(reply.result, apiKey)));
     return result;
 }
 
