@@ -479,6 +479,7 @@ void RadioSettings::setWrlApiKey(const QString &apiKey) {
         m_secureStore->remove(QStringLiteral("wrl-api-key"));
     else
         m_secureStore->store(QStringLiteral("wrl-api-key"), key);
+    m_settings.remove("externalLoggers/wrl/apiKey"); // left by a refused move; it would come back
     m_wrlApiKeyCache = key;
     // A logbook id belongs to the account the old key opened. Another key must pick again.
     m_settings.remove("externalLoggers/wrl/logbookId");
@@ -554,6 +555,7 @@ void RadioSettings::setQrzApiKey(const QString &apiKey) {
         m_secureStore->remove(QStringLiteral("qrz-api-key"));
     else
         m_secureStore->store(QStringLiteral("qrz-api-key"), key);
+    m_settings.remove("externalLoggers/qrz/apiKey"); // left by a refused move; it would come back
     m_qrzApiKeyCache = key;
     m_settings.sync();
     emit externalLoggerSettingsChanged();
@@ -645,8 +647,10 @@ void RadioSettings::migrateApiKeyIfNeeded(const QString &oldSettingsKey, const Q
     if (oldObfuscated.isEmpty())
         return; // nothing to migrate
     const QString plain = deobfuscatePassword(oldObfuscated);
-    if (!plain.isEmpty())
-        m_secureStore->store(secureAccount, plain);
+    // WHY the check: a store that refused the write may hold the key for this run only, so the old
+    // value is still the only lasting copy. It stays, and the next start tries again.
+    if (!plain.isEmpty() && !m_secureStore->store(secureAccount, plain))
+        return;
     m_settings.remove(oldSettingsKey);
 }
 

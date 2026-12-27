@@ -255,6 +255,13 @@ target_include_directories(test_radiosettings PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_radiosettings Qt6::Core Qt6::Network Qt6::Test)
 add_test(NAME RadioSettingsTests COMMAND test_radiosettings)
 
+# The API keys' move to the OS credential store when that store refuses the write.
+add_executable(test_apikeymigration test_apikeymigration.cpp)
+target_link_libraries(test_apikeymigration qk4_test_common)
+target_include_directories(test_apikeymigration PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_apikeymigration Qt6::Core Qt6::Network Qt6::Test)
+add_test(NAME ApiKeyMigrationTests COMMAND test_apikeymigration)
+
 # TCI binary audio framing: the 64-byte header, and the opposite payload rules per direction.
 add_executable(test_tciaudioframe test_tciaudioframe.cpp)
 target_link_libraries(test_tciaudioframe qk4_test_tci)

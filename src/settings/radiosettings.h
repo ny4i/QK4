@@ -420,7 +420,8 @@ private:
     mutable std::optional<QString> m_qrzApiKeyCache;
     mutable std::optional<QString> m_cloudlogApiKeyCache;
     // Moves an old obfuscated QSettings value (if any) into m_secureStore, once, the first
-    // time this build runs with it. No-op once the secure store already has an entry.
+    // time this build runs with it. The old value is removed only when the store took the key;
+    // otherwise the next start tries again. No-op once the secure store already has an entry.
     void migrateApiKeyIfNeeded(const QString &oldSettingsKey, const QString &secureAccount);
 };
 

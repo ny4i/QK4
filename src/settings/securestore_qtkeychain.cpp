@@ -17,9 +17,8 @@ std::optional<QString> QtKeychainSecureStore::retrieve(const QString &account) {
 
     if (job.error() == QKeychain::NoError)
         return job.textData();
-    if (job.error() == QKeychain::EntryNotFound)
-        return std::nullopt;
-    // Keychain unavailable this run: whatever this process already wrote, if anything.
+    // Whatever this process already wrote, if anything: the keychain is unavailable this run, or it
+    // refused the write and so reports no such entry.
     if (m_sessionFallback.contains(account))
         return m_sessionFallback.value(account);
     return std::nullopt;

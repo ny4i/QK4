@@ -178,7 +178,8 @@ tests already use (`keyring::Entry::new_with_credential(Box::new(MockCredential:
 
 On first read after this ships, if an old obfuscated value exists in `QSettings` and no
 keychain entry yet, migrate it into the keychain and clear the old value. No user-visible
-step beyond that.
+step beyond that. If the keychain refuses the write, the old value stays and the next start
+tries again; entering or clearing the key in Options removes it.
 
 ### Graceful degradation
 
@@ -214,7 +215,8 @@ underneath. `docs/wrl-qrz-logging.md` doesn't need a new section for this.
   - the same rule `QSettings::setDefaultFormat()` already follows here, because this is a
   singleton with no per-instance constructor to inject through.
 - `RadioSettings::migrateApiKeyIfNeeded()` moves an existing obfuscated `QSettings` value
-  into the keychain once, on `load()`, then clears the old value. Covered by
+  into the keychain once, on `load()`, then clears the old value if the keychain took it.
+  Covered by `tests/test_apikeymigration.cpp` (the write refused) and
   `tests/test_radiosettings.cpp`'s `wrlAndQrzApiKeysMigrateFromTheOldObfuscatedSetting()`
   and `settingAWrlApiKeyReplacesItAndClearingRemovesIt()`.
 - `third_party/qtkeychain` — QtKeychain's own source, vendored at upstream tag `0.18.0`
