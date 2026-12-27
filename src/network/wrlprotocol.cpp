@@ -110,6 +110,12 @@ QByteArray contactBody(const Contact &contact, const QString &logbookId, QString
     body.insert(QStringLiteral("freq"), static_cast<double>(contact.freqHz) / 1.0e6);
     body.insert(QStringLiteral("band"), contact.band);
     body.insert(QStringLiteral("mode"), contact.mode.trimmed());
+    const QString rstSent = contact.rstSent.trimmed();
+    if (!rstSent.isEmpty())
+        body.insert(QStringLiteral("rstSent"), rstSent);
+    const QString rstRcvd = contact.rstRcvd.trimmed();
+    if (!rstRcvd.isEmpty())
+        body.insert(QStringLiteral("rstRcvd"), rstRcvd);
     const QString note = limitNotes(contact.note.trimmed());
     if (!note.isEmpty())
         body.insert(QStringLiteral("notes"), note);

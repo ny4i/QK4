@@ -96,8 +96,8 @@ Things to know:
   anyone on the way could read the key. Only do that on your own network.
 - **The server's certificate is always checked**, so an `https://` server with a self-signed
   certificate works only if this computer trusts that certificate.
-- **QK4 sends no signal reports.** Wavelog leaves them blank; Cloudlog fills in 59, even
-  for CW.
+- **A signal report you leave blank is not sent.** Wavelog then leaves it blank too;
+  Cloudlog fills in 59, even for CW.
 - **Changing the address or the key forgets the station.** Validate and choose again.
 
 ## One at a time
@@ -138,7 +138,7 @@ Cloudlog / Wavelog**) window.
 ![Log to QRZ dialog, live and waiting for a callsign](images/wrl-qrz-logging/log-to-qrz-dialog.jpg)
 
 This window is not modal — it stays open alongside the radio while you keep operating.
-Until you click **Submit**, every field but Callsign and Note tracks the radio live:
+Until you click **Submit**, every field but Callsign, the two reports and Note tracks the radio live:
 
 - **Mode**, **Frequency**, and **UTC** update automatically as you tune or change
   modes — the UTC clock keeps ticking so you can see it's live.
@@ -146,6 +146,10 @@ Until you click **Submit**, every field but Callsign and Note tracks the radio l
   there and it's a valid locator (2, 4, 6, or 8 characters). An invalid grid is shown
   but marked as not sent. Cloudlog / Wavelog shows the **Station** instead.
 - Type the **Callsign** of the station you just worked, and an optional **Note**.
+- **RST Sent** and **RST Rcvd** start at 59 on phone (SSB, AM, FM) and 599 on CW and data.
+  These are only a starting point: change them to what was really exchanged, for example a
+  dB report such as -12 on FT8. They go back to the default once the contact is logged, or
+  when you switch between phone and CW or data.
 - For WRL, pick the **Logbook** for this contact (defaults to whatever you set under
   Options).
 - For data modes where the radio can't tell QK4 which digital mode is in use (DATA-A /

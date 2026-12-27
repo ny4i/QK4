@@ -64,6 +64,12 @@ QString adifRecord(const Contact &contact) {
     record += adifField("MODE", mode);
     if (!submode.isEmpty())
         record += adifField("SUBMODE", submode);
+    const QString rstSent = contact.rstSent.trimmed();
+    if (!rstSent.isEmpty())
+        record += adifField("RST_SENT", rstSent);
+    const QString rstRcvd = contact.rstRcvd.trimmed();
+    if (!rstRcvd.isEmpty())
+        record += adifField("RST_RCVD", rstRcvd);
     const QString station = contact.stationCall.trimmed().toUpper();
     if (!station.isEmpty())
         record += adifField("STATION_CALLSIGN", station);

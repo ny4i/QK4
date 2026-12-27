@@ -22,6 +22,9 @@ QString serviceName(Service service);
 /// Sent as the program id: WRL's `programId` and the ADIF PROGRAMID.
 constexpr const char *kProgramId = "QK4";
 
+/// WRL's limit on each signal report, applied to all three services.
+constexpr int kRstMax = 10;
+
 /// One contact as the operator logs it. Frequency, mode and time come from the radio and the clock.
 struct Contact {
     QString call;
@@ -29,6 +32,8 @@ struct Contact {
     qint64 freqHz = 0;
     QString band; // "20m": the service requires it
     QString mode;
+    QString rstSent; // signal reports; an empty one is not sent
+    QString rstRcvd;
     QDateTime utc;
     QString stationCall; // empty: the service uses the account's callsign
     QString myGrid;      // sent only when isValidGrid()
@@ -43,7 +48,7 @@ bool isValidGrid(const QString &grid);
 QString problem(const Contact &contact, const QString &serviceName);
 
 /// The contact as one ADIF record, ending in <EOR>. Mode, band, frequency, UTC date and time are
-/// always present; the station call, grid and comment only when the contact has them. Modes that
+/// always present; the reports, station call, grid and comment only when the contact has them. Modes that
 /// ADIF names as a submode (PSK31, PSK63, JS8) are sent as their ADIF mode plus SUBMODE.
 QString adifRecord(const Contact &contact);
 

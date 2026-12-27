@@ -16,6 +16,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRegularExpressionValidator>
 #include <QVBoxLayout>
 
 namespace {
@@ -133,6 +134,28 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
     m_callEdit->setMaxLength(40);
     m_callEdit->setInputMethodHints(Qt::ImhUppercaseOnly | Qt::ImhNoPredictiveText);
     addRow("Callsign", m_callEdit);
+
+    // Digits for most, but also 5NN, 599A or a digital mode's -12.
+    auto *rstField = new QWidget(this);
+    auto *rstLayout = new QHBoxLayout(rstField);
+    rstLayout->setContentsMargins(0, 0, 0, 0);
+    auto *rstValidator = new QRegularExpressionValidator(
+        QRegularExpression(QStringLiteral("[0-9A-Za-z+-]{0,%1}").arg(ExternalLog::kRstMax)), this);
+    const auto addReport = [&](const char *objectName) {
+        auto *edit = new QLineEdit(this);
+        edit->setObjectName(QLatin1String(objectName));
+        edit->setStyleSheet(K4Styles::Dialog::lineEdit());
+        edit->setValidator(rstValidator);
+        rstLayout->addWidget(edit, 1);
+        connect(edit, &QLineEdit::textEdited, this, &LogDialog::dismissLogged);
+        return edit;
+    };
+    m_rstSentEdit = addReport("rstSentEdit");
+    auto *rcvdLabel = new QLabel("RST Rcvd", this);
+    rcvdLabel->setStyleSheet(K4Styles::Dialog::formLabel());
+    rstLayout->addWidget(rcvdLabel);
+    m_rstRcvdEdit = addReport("rstRcvdEdit");
+    addRow("RST Sent", rstField);
 
     // The mode as the radio states it, or, in DATA-A and AFSK-A only, a choice (readRadio decides).
     // To log another mode, change it on the radio.
@@ -274,7 +297,24 @@ LogDialog::Reading LogDialog::readingFromRadio() const {
     return r;
 }
 
-void LogDialog::applyReading(const Reading &r, bool resetModeChoice) {
+void LogDialog::showDefaultReports(const Reading &r, bool newContact) {
+    QString rst = m_defaultRst; // kept while the radio reports no mode that can be logged
+    if (r.operatorPicksMode)
+        rst = QStringLiteral("599");
+    else if (!r.modeText.isEmpty()) {
+        const bool phone = r.modeText == QLatin1String("SSB") || r.modeText == QLatin1String("AM") ||
+                           r.modeText == QLatin1String("FM");
+        rst = phone ? QStringLiteral("59") : QStringLiteral("599");
+    }
+    if (!newContact && rst == m_defaultRst)
+        return;
+    m_defaultRst = rst;
+    m_rstSentEdit->setText(rst);
+    m_rstRcvdEdit->setText(rst);
+}
+
+void LogDialog::applyReading(const Reading &r, bool newContact) {
+    showDefaultReports(r, newContact);
     const bool wasPicking = m_operatorPicksMode;
     m_freqHz = r.freqHz;
     m_radioModeText = r.modeText;
@@ -287,7 +327,7 @@ void LogDialog::applyReading(const Reading &r, bool resetModeChoice) {
     m_modeCombo->setVisible(m_operatorPicksMode);
     // WHY not every time: while live this runs on every radio change, and the operator may have
     // chosen FT4 before typing a call. Only a fresh entry into DATA-A / AFSK-A, or the next contact, resets it.
-    if (m_operatorPicksMode && (resetModeChoice || !wasPicking))
+    if (m_operatorPicksMode && (newContact || !wasPicking))
         m_modeCombo->setCurrentText(m_rememberedDataMode.isEmpty() ? QStringLiteral("FT8") : m_rememberedDataMode);
     m_freqLabel->setText(m_freqHz > 0 ? QStringLiteral("%1 MHz   %2")
                                             .arg(m_freqHz / 1.0e6, 0, 'f', 6)
@@ -371,6 +411,8 @@ void LogDialog::showStatus(const QString &text, const char *state) {
 void LogDialog::setSending(bool sending) {
     m_sending = sending;
     m_callEdit->setEnabled(!sending);
+    m_rstSentEdit->setEnabled(!sending);
+    m_rstRcvdEdit->setEnabled(!sending);
     m_modeCombo->setEnabled(!sending);
     if (m_logbookCombo)
         m_logbookCombo->setEnabled(!sending);
@@ -394,6 +436,8 @@ void LogDialog::onSubmit() {
     contact.freqHz = m_freqHz;
     contact.band = m_band;
     contact.mode = m_operatorPicksMode ? m_modeCombo->currentText() : m_radioModeText;
+    contact.rstSent = m_rstSentEdit->text();
+    contact.rstRcvd = m_rstRcvdEdit->text();
     contact.utc = m_utc;
     contact.stationCall = RadioSettings::instance()->callSign();
     contact.myGrid = m_myGrid;

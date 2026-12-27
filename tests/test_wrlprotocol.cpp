@@ -64,10 +64,18 @@ private slots:
         Contact c = sampleContact();
         c.note.clear();
         const QJsonObject body = bodyOf(c);
-        for (const char *key : {"notes", "stationCallsign", "operator", "logbookId", "name", "rstSent"})
+        for (const char *key : {"notes", "stationCallsign", "operator", "logbookId", "name", "rstSent", "rstRcvd"})
             QVERIFY2(!body.contains(key), key);
         for (auto it = body.begin(); it != body.end(); ++it)
             QVERIFY2(!it.value().isNull(), qPrintable(it.key()));
+    }
+
+    void bodyCarriesTheReportsAsText() {
+        Contact c = sampleContact();
+        c.rstSent = "599";
+        c.rstRcvd = " -12 ";
+        QCOMPARE(bodyOf(c).value("rstSent"), QJsonValue("599"));
+        QCOMPARE(bodyOf(c).value("rstRcvd"), QJsonValue("-12"));
     }
 
     void bodyNamesTheLogbookAndStationOnlyWhenGiven() {

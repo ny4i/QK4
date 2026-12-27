@@ -25,6 +25,9 @@ class WrlClient;
  *        clock and are shown, so what is sent is what is on screen. Submit sends one contact. Once
  *        the service acknowledges it that is the end of it: nothing is kept locally.
  *
+ * The two signal reports start at 59 on phone and 599 on CW and data. An edited report stays until
+ * the contact is logged or the radio moves between phone and CW / data.
+ *
  * Always live. The window follows the radio and the clock, typed callsign or not, so the timestamp
  * the service gets is the moment Submit is pressed. Once the contact is logged the call and note are
  * emptied (the logbook choice is kept) and the UTC row's marker reads "logged" in green in place of
@@ -70,10 +73,12 @@ private:
         QString blocker; // why nothing can be sent, empty when something can
     };
     Reading readingFromRadio() const;
-    // Takes a reading as the contact's values and shows it. @p resetModeChoice puts the data-mode
-    // combo back on the remembered mode; otherwise the operator's pick survives (it is only set
-    // when the radio has just entered a mode the operator chooses).
-    void applyReading(const Reading &reading, bool resetModeChoice);
+    // Takes a reading as the contact's values and shows it. @p newContact puts the data-mode combo
+    // back on the remembered mode and the reports on their default; otherwise the operator's
+    // entries survive (the combo is only set when the radio has just entered a mode the operator
+    // chooses, the reports when their default changes).
+    void applyReading(const Reading &reading, bool newContact);
+    void showDefaultReports(const Reading &reading, bool newContact);
     void showTime();        // the UTC row, with its live / sending / logged marker
     void showRadioStatus(); // the blocker, or nothing
 
@@ -106,7 +111,11 @@ private:
     QString m_radioModeText;          // the mode as the radio settles it; empty in DATA-A / AFSK-A
     bool m_operatorPicksMode = false; // DATA-A or AFSK-A: the combo is shown and its text sent
 
+    QString m_defaultRst; // "59" or "599", as last put in the report fields
+
     QLineEdit *m_callEdit = nullptr;
+    QLineEdit *m_rstSentEdit = nullptr;
+    QLineEdit *m_rstRcvdEdit = nullptr;
     QLabel *m_modeLabel = nullptr;       // the radio's mode, when it settles it
     QComboBox *m_modeCombo = nullptr;    // DATA-A / AFSK-A only
     QComboBox *m_logbookCombo = nullptr; // WRL only; starts on the External Loggers choice

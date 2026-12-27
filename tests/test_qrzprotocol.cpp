@@ -40,6 +40,16 @@ private slots:
         QVERIFY(adif.endsWith("<EOR>"));
     }
 
+    void adifCarriesEachReportOnlyWhenGiven() {
+        Contact c = sampleContact();
+        QVERIFY(!adifRecord(c).contains("RST_"));
+        c.rstSent = "599";
+        QVERIFY(adifRecord(c).contains("<RST_SENT:3>599"));
+        QVERIFY(!adifRecord(c).contains("RST_RCVD"));
+        c.rstRcvd = "57";
+        QVERIFY(adifRecord(c).contains("<RST_RCVD:2>57"));
+    }
+
     void adifLeavesOutAnInvalidGridAndAnEmptyNote() {
         Contact c = sampleContact();
         c.myGrid = "not a grid";

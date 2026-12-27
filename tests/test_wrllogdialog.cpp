@@ -52,6 +52,12 @@ QLineEdit *callEdit(const LogDialog &dialog) {
     return dialog.findChildren<QLineEdit *>().first();
 }
 
+// "sent/received", as shown.
+QString reports(const LogDialog &dialog) {
+    return dialog.findChild<QLineEdit *>("rstSentEdit")->text() + '/' +
+           dialog.findChild<QLineEdit *>("rstRcvdEdit")->text();
+}
+
 void answer(const LogDialog &dialog, ExternalLog::Outcome outcome, bool duplicate = false) {
     ExternalLog::Result result;
     result.duplicate = duplicate;
@@ -176,6 +182,47 @@ private slots:
         combo->setCurrentText("FT4");
         radio.parseCATCommand("FA00014080000;"); // the radio moves while the window is live
         QCOMPARE(combo->currentText(), QString("FT4"));
+    }
+
+    void reportsDefaultByMode_data() {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("LSB") << "MD1;" << "59/59";
+        QTest::newRow("USB") << "MD2;" << "59/59";
+        QTest::newRow("CW") << "MD3;" << "599/599";
+        QTest::newRow("FM") << "MD4;" << "59/59";
+        QTest::newRow("AM") << "MD5;" << "59/59";
+        QTest::newRow("DATA") << "MD6;" << "599/599";
+        QTest::newRow("CW-R") << "MD7;" << "599/599";
+    }
+    void reportsDefaultByMode() {
+        QFETCH(QString, mode);
+        QFETCH(QString, expected);
+        RadioState radio;
+        tune(radio, "FA00014074000;", mode);
+        LogDialog dialog(&radio, QString());
+        QCOMPARE(reports(dialog), expected);
+    }
+
+    void anEditedReportStaysUntilLoggedOrTheDefaultChanges() {
+        RadioState radio;
+        tune(radio, "FA00014030000;", "MD3;");
+        LogDialog dialog(&radio, QString());
+        auto *sent = dialog.findChild<QLineEdit *>("rstSentEdit");
+        sent->selectAll();
+        QTest::keyClicks(sent, "579 "); // the blank is not accepted
+        QCOMPARE(reports(dialog), QString("579/599"));
+
+        radio.parseCATCommand("FA00014031000;");         // tuning keeps it
+        answer(dialog, ExternalLog::Outcome::Uncertain); // so does an answer that logged nothing
+        QCOMPARE(reports(dialog), QString("579/599"));
+
+        answer(dialog, ExternalLog::Outcome::Logged);
+        QCOMPARE(reports(dialog), QString("599/599"));
+
+        sent->setText("579");
+        radio.parseCATCommand("MD2;"); // CW to phone
+        QCOMPARE(reports(dialog), QString("59/59"));
     }
 
     void splitReadsTheTransmitSide() {
