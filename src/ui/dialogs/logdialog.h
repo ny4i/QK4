@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QTimer>
 
+class CloudlogClient;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -19,7 +20,7 @@ class WrlClient;
 
 /**
  * @brief The log dialog, opened by the bottom bar's LOG key, for whichever external logger is active
- *        (World Radio League or QRZ). The operator types a callsign and a note (and, for WRL, may
+ *        (World Radio League, QRZ or Cloudlog / Wavelog). The operator types a callsign and a note (and, for WRL, may
  *        pick another logbook); the frequency, band, mode and UTC time come from the radio and the
  *        clock and are shown, so what is sent is what is on screen. Submit sends one contact. Once
  *        the service acknowledges it that is the end of it: nothing is kept locally.
@@ -77,6 +78,7 @@ private:
     void showRadioStatus(); // the blocker, or nothing
 
     void onRadioChanged(); // any radio signal that can change frequency, band or mode
+    void showStation();    // Cloudlog only: the station location the contact is filed under
     void dismissLogged();  // back to "(live)" once the next contact begins
     void onSubmit();
     void onSubmitted(const ExternalLog::Result &result);
@@ -88,6 +90,7 @@ private:
     ExternalLog::Service m_service = ExternalLog::Service::Wrl;
     WrlClient *m_wrlClient = nullptr;
     QrzClient *m_qrzClient = nullptr;
+    CloudlogClient *m_cloudlogClient = nullptr;
     QPointer<RadioState> m_radioState; // MainWindow's
     QString m_rememberedDataMode;      // as MainWindow passed it, then as submitted here
 
@@ -106,7 +109,8 @@ private:
     QLineEdit *m_callEdit = nullptr;
     QLabel *m_modeLabel = nullptr;       // the radio's mode, when it settles it
     QComboBox *m_modeCombo = nullptr;    // DATA-A / AFSK-A only
-    QComboBox *m_logbookCombo = nullptr; // WRL only (a QRZ key is one logbook); starts on the External Loggers choice
+    QComboBox *m_logbookCombo = nullptr; // WRL only; starts on the External Loggers choice
+    QLabel *m_stationLabel = nullptr;    // Cloudlog only, see showStation()
     QPlainTextEdit *m_noteEdit = nullptr;
     QLabel *m_freqLabel = nullptr;
     QLabel *m_utcLabel = nullptr;

@@ -22,6 +22,7 @@ const std::vector<Group> &groups() {
         {"kpa1500", "KPA1500", {"qk4.kpa1500", "qk4.kpa1500.ui"}},
         {"wrl", "World Radio League", {"qk4.wrl"}},
         {"qrz", "QRZ Logbook", {"qk4.qrz"}},
+        {"cloudlog", "Cloudlog / Wavelog", {"qk4.cloudlog"}},
         {"spectrum", "Spectrum", {"qk4.spectrum", "qk4.spectrum.render", "qk4.spectrum.minipan"}},
     };
     return table;

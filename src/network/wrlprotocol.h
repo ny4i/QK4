@@ -36,7 +36,8 @@ QByteArray contactBody(const ExternalLog::Contact &contact, const QString &logbo
 ///  201 without data.id, unreadable 2xx, 3xx, 5xx -> Uncertain
 ///  any other 4xx             -> Rejected, with WRL's error.code
 /// @p apiKey is scrubbed from every text that reaches the operator.
-ExternalLog::Result decodeContactReply(int status, const QByteArray &body, const QByteArray &retryAfter, const QString &apiKey);
+ExternalLog::Result decodeContactReply(int status, const QByteArray &body, const QByteArray &retryAfter,
+                                       const QString &apiKey);
 
 struct Logbook {
     QString id;

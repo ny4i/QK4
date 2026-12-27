@@ -213,7 +213,8 @@ public:
     // active; the LOG key and the dialog send to it. WRL until chosen.
     ExternalLog::Service activeExternalLogger() const;
     void setActiveExternalLogger(ExternalLog::Service service);
-    // Logging is offered (the LOG key) only when the active logger is enabled and has a key.
+    // Logging is offered (the LOG key) only when the active logger is enabled and has a key, and for
+    // Cloudlog an address and a station location too.
     bool externalLoggerReady() const;
 
     bool wrlEnabled() const;
@@ -231,6 +232,20 @@ public:
     void setQrzEnabled(bool enabled);
     QString qrzApiKey() const;
     void setQrzApiKey(const QString &apiKey);
+
+    // Cloudlog / Wavelog: a server the operator runs. A station location is the server's own record
+    // of a call and place, so another address or key forgets the chosen one.
+    bool cloudlogEnabled() const;
+    void setCloudlogEnabled(bool enabled);
+    QString cloudlogAddress() const;
+    void setCloudlogAddress(const QString &address);
+    bool cloudlogAllowHttp() const; // plain http:// shows the API key to the network; off by default
+    void setCloudlogAllowHttp(bool allow);
+    QString cloudlogApiKey() const;
+    void setCloudlogApiKey(const QString &apiKey);
+    QString cloudlogStationId() const; // empty = none chosen yet
+    QString cloudlogStationName() const;
+    void setCloudlogStation(const QString &id, const QString &name);
 
     // RX EQ Presets (4 slots)
     EqPreset rxEqPreset(int index) const;                  // Get preset 0-3
@@ -397,12 +412,13 @@ private:
 
     QSettings m_settings;
 
-    // WRL/QRZ API keys: the OS-native credential store, not m_settings. Cached in memory
+    // WRL/QRZ/Cloudlog API keys: the OS-native credential store, not m_settings. Cached in memory
     // after the first read so repeated calls (externalLoggerReady() runs often) don't hit
     // the OS keychain every time; invalidated only by the matching setter.
     std::unique_ptr<SecureStore> m_secureStore;
     mutable std::optional<QString> m_wrlApiKeyCache;
     mutable std::optional<QString> m_qrzApiKeyCache;
+    mutable std::optional<QString> m_cloudlogApiKeyCache;
     // Moves an old obfuscated QSettings value (if any) into m_secureStore, once, the first
     // time this build runs with it. No-op once the secure store already has an entry.
     void migrateApiKeyIfNeeded(const QString &oldSettingsKey, const QString &secureAccount);

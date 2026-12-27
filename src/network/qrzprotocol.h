@@ -31,11 +31,6 @@ constexpr const char *kUrl = "https://logbook.qrz.com/api";
 /// "QK4/<version> (<call>)", cut to 127 characters as QRZ asks.
 QString userAgent(const QString &call, const QString &version);
 
-/// The contact as one ADIF record, ending in <EOR>. Mode, band, frequency, UTC date and time are
-/// always present; the station call, grid and comment only when the contact has them. Modes that
-/// ADIF names as a submode (PSK31, PSK63, JS8) are sent as their ADIF mode plus SUBMODE.
-QString adifRecord(const ExternalLog::Contact &contact);
-
 /// The form body: KEY, ACTION and, when @p adif is not empty, ADIF, percent-encoded.
 QByteArray formBody(const QString &apiKey, const QString &action, const QString &adif = QString());
 

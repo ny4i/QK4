@@ -411,23 +411,45 @@ void RadioSettings::setQth(const QString &qth) {
 }
 
 ExternalLog::Service RadioSettings::activeExternalLogger() const {
-    return m_settings.value("externalLoggers/active").toString() == QLatin1String("qrz") ? ExternalLog::Service::Qrz
-                                                                                         : ExternalLog::Service::Wrl;
+    const QString name = m_settings.value("externalLoggers/active").toString();
+    if (name == QLatin1String("qrz"))
+        return ExternalLog::Service::Qrz;
+    if (name == QLatin1String("cloudlog"))
+        return ExternalLog::Service::Cloudlog;
+    return ExternalLog::Service::Wrl;
 }
 
 void RadioSettings::setActiveExternalLogger(ExternalLog::Service service) {
-    if (activeExternalLogger() != service) {
-        m_settings.setValue("externalLoggers/active",
-                            service == ExternalLog::Service::Qrz ? QStringLiteral("qrz") : QStringLiteral("wrl"));
-        m_settings.sync();
-        emit externalLoggerSettingsChanged();
+    if (activeExternalLogger() == service)
+        return;
+    QString name;
+    switch (service) {
+    case ExternalLog::Service::Wrl:
+        name = QStringLiteral("wrl");
+        break;
+    case ExternalLog::Service::Qrz:
+        name = QStringLiteral("qrz");
+        break;
+    case ExternalLog::Service::Cloudlog:
+        name = QStringLiteral("cloudlog");
+        break;
     }
+    m_settings.setValue("externalLoggers/active", name);
+    m_settings.sync();
+    emit externalLoggerSettingsChanged();
 }
 
 bool RadioSettings::externalLoggerReady() const {
-    if (activeExternalLogger() == ExternalLog::Service::Qrz)
+    switch (activeExternalLogger()) {
+    case ExternalLog::Service::Wrl:
+        return wrlEnabled() && !wrlApiKey().isEmpty();
+    case ExternalLog::Service::Qrz:
         return qrzEnabled() && !qrzApiKey().isEmpty();
-    return wrlEnabled() && !wrlApiKey().isEmpty();
+    case ExternalLog::Service::Cloudlog:
+        return cloudlogEnabled() && !cloudlogAddress().isEmpty() && !cloudlogStationId().isEmpty() &&
+               !cloudlogApiKey().isEmpty();
+    }
+    return false;
 }
 
 bool RadioSettings::wrlEnabled() const {
@@ -533,6 +555,85 @@ void RadioSettings::setQrzApiKey(const QString &apiKey) {
     else
         m_secureStore->store(QStringLiteral("qrz-api-key"), key);
     m_qrzApiKeyCache = key;
+    m_settings.sync();
+    emit externalLoggerSettingsChanged();
+}
+
+bool RadioSettings::cloudlogEnabled() const {
+    return m_settings.value("externalLoggers/cloudlog/enabled", false).toBool();
+}
+
+void RadioSettings::setCloudlogEnabled(bool enabled) {
+    if (cloudlogEnabled() != enabled) {
+        m_settings.setValue("externalLoggers/cloudlog/enabled", enabled);
+        m_settings.sync();
+        emit externalLoggerSettingsChanged();
+    }
+}
+
+QString RadioSettings::cloudlogAddress() const {
+    return m_settings.value("externalLoggers/cloudlog/address").toString();
+}
+
+void RadioSettings::setCloudlogAddress(const QString &address) {
+    const QString trimmed = address.trimmed();
+    if (cloudlogAddress() == trimmed)
+        return;
+    m_settings.setValue("externalLoggers/cloudlog/address", trimmed);
+    // A station id belongs to the server and account it was listed by.
+    m_settings.remove("externalLoggers/cloudlog/stationId");
+    m_settings.remove("externalLoggers/cloudlog/stationName");
+    m_settings.sync();
+    emit externalLoggerSettingsChanged();
+}
+
+bool RadioSettings::cloudlogAllowHttp() const {
+    return m_settings.value("externalLoggers/cloudlog/allowHttp", false).toBool();
+}
+
+void RadioSettings::setCloudlogAllowHttp(bool allow) {
+    if (cloudlogAllowHttp() != allow) {
+        m_settings.setValue("externalLoggers/cloudlog/allowHttp", allow);
+        m_settings.sync();
+        emit externalLoggerSettingsChanged();
+    }
+}
+
+QString RadioSettings::cloudlogApiKey() const {
+    if (!m_cloudlogApiKeyCache.has_value())
+        m_cloudlogApiKeyCache = m_secureStore->retrieve(QStringLiteral("cloudlog-api-key")).value_or(QString());
+    return *m_cloudlogApiKeyCache;
+}
+
+void RadioSettings::setCloudlogApiKey(const QString &apiKey) {
+    const QString key = apiKey.trimmed();
+    if (cloudlogApiKey() == key)
+        return;
+    Logging::registerSecret(key);
+    if (key.isEmpty())
+        m_secureStore->remove(QStringLiteral("cloudlog-api-key"));
+    else
+        m_secureStore->store(QStringLiteral("cloudlog-api-key"), key);
+    m_cloudlogApiKeyCache = key;
+    m_settings.remove("externalLoggers/cloudlog/stationId");
+    m_settings.remove("externalLoggers/cloudlog/stationName");
+    m_settings.sync();
+    emit externalLoggerSettingsChanged();
+}
+
+QString RadioSettings::cloudlogStationId() const {
+    return m_settings.value("externalLoggers/cloudlog/stationId").toString();
+}
+
+QString RadioSettings::cloudlogStationName() const {
+    return m_settings.value("externalLoggers/cloudlog/stationName").toString();
+}
+
+void RadioSettings::setCloudlogStation(const QString &id, const QString &name) {
+    if (cloudlogStationId() == id && cloudlogStationName() == name)
+        return;
+    m_settings.setValue("externalLoggers/cloudlog/stationId", id);
+    m_settings.setValue("externalLoggers/cloudlog/stationName", name);
     m_settings.sync();
     emit externalLoggerSettingsChanged();
 }
@@ -1087,6 +1188,7 @@ void RadioSettings::load() {
     migrateApiKeyIfNeeded(QStringLiteral("externalLoggers/qrz/apiKey"), QStringLiteral("qrz-api-key"));
     Logging::registerSecret(wrlApiKey());
     Logging::registerSecret(qrzApiKey());
+    Logging::registerSecret(cloudlogApiKey());
     int count = m_settings.beginReadArray("radios");
     m_radios.clear();
     for (int i = 0; i < count; ++i) {

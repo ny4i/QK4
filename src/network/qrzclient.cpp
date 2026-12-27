@@ -77,7 +77,7 @@ void QrzClient::submit(const QString &apiKey, const ExternalLog::Contact &contac
     m_apiKey = apiKey.trimmed();
     startStallProbe();
     QNetworkReply *reply = post(makeRequest(contact.stationCall),
-                                Qrz::formBody(m_apiKey, QStringLiteral("INSERT"), Qrz::adifRecord(contact)));
+                                Qrz::formBody(m_apiKey, QStringLiteral("INSERT"), ExternalLog::adifRecord(contact)));
     connect(reply, &QNetworkReply::finished, this, &QrzClient::onInsertFinished);
 }
 

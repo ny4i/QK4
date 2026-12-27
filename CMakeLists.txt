@@ -175,6 +175,8 @@ set(SOURCES
     src/network/wrlclient.cpp
     src/network/qrzprotocol.cpp
     src/network/qrzclient.cpp
+    src/network/cloudlogprotocol.cpp
+    src/network/cloudlogclient.cpp
     src/network/catserver.cpp
     src/network/catframes.cpp
     src/network/cwmacro.cpp
@@ -416,6 +418,8 @@ set(HEADERS
     src/network/wrlclient.h
     src/network/qrzprotocol.h
     src/network/qrzclient.h
+    src/network/cloudlogprotocol.h
+    src/network/cloudlogclient.h
     src/network/catserver.h
     src/network/catframes.h
     src/network/catpushbroadcaster.h

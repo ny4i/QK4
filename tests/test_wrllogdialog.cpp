@@ -1,13 +1,15 @@
-// WRL log dialog: always follows the radio, typed callsign or not; a logged contact empties the call
-// and note and marks the clock row until the next one begins. Nothing here reaches the network: with
+// Log dialog and External Loggers page: the dialog always follows the radio, typed callsign or not; a logged contact
+// empties the call and note and marks the clock row until the next one begins. Nothing here reaches the network: with
 // no API key the client refuses at once, and WRL's answers are injected as the client's signal.
 //
 // Runs offscreen against a sandboxed settings file; it never reads or writes the real preferences.
 
 #include "models/radiostate.h"
+#include "network/cloudlogclient.h"
 #include "network/wrlclient.h"
 #include "settings/radiosettings.h"
 #include "ui/dialogs/logdialog.h"
+#include "ui/pages/externalloggerspage.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
@@ -82,13 +84,15 @@ private slots:
                  qPrintable(QStringLiteral("settings not redirected; would have written to ") + probe.fileName()));
     }
 
+    void init() { RadioSettings::instance()->setActiveExternalLogger(ExternalLog::Service::Wrl); }
+
     void followsTheRadioWhileLive() {
         RadioState radio;
         tune(radio, "FA00014074000;");
         LogDialog dialog(&radio, QString());
         QVERIFY(rowValue(dialog, "Frequency").contains("14.074000"));
         QVERIFY(rowValue(dialog, "Frequency").contains("20m"));
-        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+        QVERIFY(!rowValue(dialog, "UTC").contains("logged"));
 
         // Band and mode change on the radio with the window open: it follows, nothing typed.
         tune(radio, "FA00007040000;", "MD3;");
@@ -103,7 +107,7 @@ private slots:
         QTest::keyClicks(callEdit(dialog), "K1ABC");
         tune(radio, "FA00007040000;", "MD3;");
         QVERIFY(rowValue(dialog, "Frequency").contains("7.040000"));
-        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+        QVERIFY(!rowValue(dialog, "UTC").contains("logged"));
     }
 
     void aLoggedContactClearsAndKeepsReading() {
@@ -129,11 +133,11 @@ private slots:
         LogDialog dialog(&radio, QString());
         answer(dialog, ExternalLog::Outcome::Logged);
         QTest::mouseClick(callEdit(dialog), Qt::LeftButton);
-        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+        QVERIFY(!rowValue(dialog, "UTC").contains("logged"));
 
         answer(dialog, ExternalLog::Outcome::Logged);
         QTest::keyClicks(callEdit(dialog), "W");
-        QVERIFY(rowValue(dialog, "UTC").contains("live"));
+        QVERIFY(!rowValue(dialog, "UTC").contains("logged"));
         QCOMPARE(callEdit(dialog)->text(), QString("W"));
     }
 
@@ -194,6 +198,65 @@ private slots:
         QVERIFY(!button(dialog, "Submit")->isEnabled());
         radio.parseCATCommand("FA00014074000;");
         QVERIFY2(button(dialog, "Submit")->isEnabled(), "Submit must come back when the radio is back in a band");
+    }
+
+    void cloudlogSubmitsThroughItsOwnClient() {
+        RadioSettings *settings = RadioSettings::instance();
+        settings->setGridSquare("EL88");
+        settings->setActiveExternalLogger(ExternalLog::Service::Cloudlog);
+        settings->setCloudlogStation("2", "Home (NY4I)");
+        RadioState radio;
+        tune(radio, "FA00014074000;");
+        LogDialog dialog(&radio, QString());
+        QCOMPARE(dialog.windowTitle(), QString("Log to Cloudlog / Wavelog"));
+        QVERIFY(!dialog.findChild<WrlClient *>());
+        QCOMPARE(rowValue(dialog, "Station"), QString("Home (NY4I)"));
+        QVERIFY2(rowValue(dialog, "My Grid").isEmpty(), "the grid is the station location's, so ours is not shown");
+
+        QTest::keyClicks(callEdit(dialog), "K1ABC");
+        QTest::mouseClick(button(dialog, "Submit"), Qt::LeftButton); // no address: refused locally
+        QVERIFY(statusText(dialog).contains("server address"));
+        QCOMPARE(callEdit(dialog)->text(), QString("K1ABC"));
+
+        settings->setCloudlogStation("3", "Portable (NY4I)"); // Options changed with the window open
+        QCOMPARE(rowValue(dialog, "Station"), QString("Portable (NY4I)"));
+
+        ExternalLog::Result logged;
+        logged.outcome = ExternalLog::Outcome::Logged;
+        emit dialog.findChild<CloudlogClient *>()->submitted(logged);
+        QVERIFY(callEdit(dialog)->text().isEmpty());
+        QVERIFY(rowValue(dialog, "UTC").contains("logged"));
+        settings->setGridSquare(QString());
+    }
+
+    void eachLoggerButtonActivatesItsOwnService() {
+        ExternalLoggersPage page;
+        const auto press = [&](const QString &text) {
+            for (QPushButton *b : page.findChildren<QPushButton *>())
+                if (b->text() == text)
+                    b->click();
+            return RadioSettings::instance()->activeExternalLogger();
+        };
+        QVERIFY(press("Cloudlog / Wavelog") == ExternalLog::Service::Cloudlog);
+        QVERIFY(press("QRZ Logbook") == ExternalLog::Service::Qrz);
+        QVERIFY(press("Cloudlog / Wavelog") == ExternalLog::Service::Cloudlog);
+        QVERIFY(press("World Radio League") == ExternalLog::Service::Wrl);
+    }
+
+    void validatingCloudlogKeepsPicksOrForgetsTheStation() {
+        RadioSettings *settings = RadioSettings::instance();
+        const Cloudlog::Station home{"2", "Home", "NY4I"};
+        const Cloudlog::Station away{"3", "Away", "NY4I"};
+        ExternalLoggersPage page;
+        const auto answered = [&](const QVector<Cloudlog::Station> &stations) {
+            emit page.findChild<CloudlogClient *>()->validated(true, "ok.", stations);
+            return settings->cloudlogStationId();
+        };
+        settings->setCloudlogStation(QString(), QString());
+        QCOMPARE(answered({home, away}), QString()); // several: the operator chooses
+        QCOMPARE(answered({away}), QString("3"));    // only one: it is the one
+        QCOMPARE(answered({home, away}), QString("3"));
+        QCOMPARE(answered({home, {"4", "New", ""}}), QString()); // gone from the server
     }
 };
 

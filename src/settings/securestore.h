@@ -6,7 +6,7 @@
 #include <memory>
 #include <optional>
 
-// Where the WRL and QRZ API keys actually live: the OS-native credential store
+// Where the external loggers' API keys actually live: the OS-native credential store
 // (Keychain on macOS, Credential Manager on Windows, Secret Service on Linux), reached
 // through QtKeychain, so the secret itself never sits in QSettings. See
 // docs/secure-storage-design.md for the design and the field survey (QLog, AetherSDR and
@@ -61,9 +61,7 @@ private:
 
 // The production default, swapped per build target so the test binary never needs to
 // build or link QtKeychain at all: the app links securestore_qtkeychain.cpp's real
-// implementation; tests link securestore_test_stub.cpp's stub, which is never actually
-// reached because every test calls RadioSettings::installSecureStoreForTesting() before
-// the singleton is first constructed (see test_radiosettings.cpp).
+// implementation; tests link securestore_test_stub.cpp, which returns a FakeSecureStore.
 std::unique_ptr<SecureStore> defaultSecureStore();
 
 #endif // SECURESTORE_H

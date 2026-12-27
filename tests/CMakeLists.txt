@@ -95,9 +95,9 @@ add_library(qk4_test_common STATIC
     ${CMAKE_SOURCE_DIR}/src/network/dxclusterclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/protocol.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/radiosettings.cpp
-    # FakeSecureStore, and a stub defaultSecureStore() that is never actually reached (see
-    # securestore.h) - so radiosettings.cpp's one real-build dependency on QtKeychain never
-    # reaches the test binaries, the same reason this target skips Svg/SerialPort/Multimedia.
+    # FakeSecureStore, and a defaultSecureStore() that returns it - so radiosettings.cpp's one
+    # real-build dependency on QtKeychain never reaches the test binaries, the same reason this
+    # target skips Svg/SerialPort/Multimedia.
     ${CMAKE_SOURCE_DIR}/src/settings/securestore.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/securestore_test_stub.cpp
     ${CMAKE_SOURCE_DIR}/src/dsp/waterfallgeometry.cpp
@@ -572,6 +572,24 @@ target_include_directories(test_qrzprotocol PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(test_qrzprotocol Qt6::Core Qt6::Test)
 add_test(NAME QrzProtocolTests COMMAND test_qrzprotocol)
 
+# Cloudlog / Wavelog: addresses, JSON body and reply decoding (QtCore only, no network).
+add_executable(test_cloudlogprotocol test_cloudlogprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogprotocol.cpp)
+target_include_directories(test_cloudlogprotocol PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_cloudlogprotocol Qt6::Core Qt6::Test)
+add_test(NAME CloudlogProtocolTests COMMAND test_cloudlogprotocol)
+
+# CloudlogClient against a scripted HTTP server on localhost: the bytes that really go out.
+add_executable(test_cloudlogclient test_cloudlogclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallogclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogclient.cpp)
+target_include_directories(test_cloudlogclient PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_cloudlogclient Qt6::Core Qt6::Network Qt6::Test)
+add_test(NAME CloudlogClientTests COMMAND test_cloudlogclient)
+
 # DxClusterController: live connections stay matched to the saved list when an entry is removed.
 add_executable(test_dxclustercontroller test_dxclustercontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/controllers/dxclustercontroller.cpp)
@@ -915,6 +933,8 @@ add_executable(test_optionspagelayout test_optionspagelayout.cpp
     ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
     ${CMAKE_SOURCE_DIR}/src/network/qrzclient.cpp
     ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogclient.cpp
     ${CMAKE_SOURCE_DIR}/src/settings/interfacescale.cpp
     ${CMAKE_SOURCE_DIR}/src/controllers/dxclustercontroller.cpp)
 target_link_libraries(test_optionspagelayout qk4_test_widgets qk4_test_common)
@@ -989,6 +1009,24 @@ if(QK4_TESTS_RTSAN)
     set_tests_properties(RtSanSelfTestAllowed PROPERTIES PASS_REGULAR_EXPRESSION "allowed: no report")
 endif()
 
+# Log dialog (WRL, QRZ or Cloudlog): always follows the radio; a logged contact empties the form. Offscreen.
+add_executable(test_wrllogdialog test_wrllogdialog.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/dialogs/logdialog.cpp
+    ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/externallogclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzclient.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogprotocol.cpp
+    ${CMAKE_SOURCE_DIR}/src/network/cloudlogclient.cpp)
+target_link_libraries(test_wrllogdialog qk4_test_widgets qk4_test_radiostate qk4_test_common)
+target_include_directories(test_wrllogdialog PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_wrllogdialog Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Test)
+add_test(NAME WrlLogDialogTests COMMAND test_wrllogdialog)
+set_tests_properties(WrlLogDialogTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Aggregate target: `cmake --build <dir> --target qk4_tests` builds every
 # test_* executable defined above. CI uses this so adding `add_executable(test_foo)`
 # automatically gets the new test built — no parallel maintenance of an explicit
@@ -1006,19 +1044,3 @@ foreach(_t IN LISTS _qk4_dir_targets)
     endif()
 endforeach()
 add_custom_target(qk4_tests DEPENDS ${_qk4_test_targets})
-
-# Log dialog (WRL or QRZ): always follows the radio; a logged contact empties the form. Offscreen.
-add_executable(test_wrllogdialog test_wrllogdialog.cpp
-    ${CMAKE_SOURCE_DIR}/src/ui/dialogs/logdialog.cpp
-    ${CMAKE_SOURCE_DIR}/src/ui/pages/externalloggerspage.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/externallog.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/externallogclient.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/wrlclient.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/wrlprotocol.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/qrzclient.cpp
-    ${CMAKE_SOURCE_DIR}/src/network/qrzprotocol.cpp)
-target_link_libraries(test_wrllogdialog qk4_test_widgets qk4_test_radiostate qk4_test_common)
-target_include_directories(test_wrllogdialog PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(test_wrllogdialog Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Test)
-add_test(NAME WrlLogDialogTests COMMAND test_wrllogdialog)
-set_tests_properties(WrlLogDialogTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

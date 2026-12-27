@@ -1,6 +1,7 @@
 #include "ui/dialogs/logdialog.h"
 
 #include "models/radiostate.h"
+#include "network/cloudlogclient.h"
 #include "network/qrzclient.h"
 #include "network/wrlclient.h"
 #include "settings/radiosettings.h"
@@ -90,13 +91,21 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
     // Not modal: it can stay open beside the radio while the operator tunes and works stations.
     setModal(false);
     m_service = RadioSettings::instance()->activeExternalLogger();
-    const bool isQrz = m_service == ExternalLog::Service::Qrz;
-    setWindowTitle(isQrz ? "Log to QRZ" : "Log to World Radio League");
     setStyleSheet(QString("QDialog { background-color: %1; }").arg(K4Styles::Colors::Background));
-    if (isQrz) {
-        m_qrzClient = new QrzClient(this);
-    } else {
-        m_wrlClient = new WrlClient(this);
+    ExternalLogClient *client = nullptr;
+    switch (m_service) {
+    case ExternalLog::Service::Wrl:
+        setWindowTitle("Log to World Radio League");
+        client = m_wrlClient = new WrlClient(this);
+        break;
+    case ExternalLog::Service::Qrz:
+        setWindowTitle("Log to QRZ");
+        client = m_qrzClient = new QrzClient(this);
+        break;
+    case ExternalLog::Service::Cloudlog:
+        setWindowTitle("Log to Cloudlog / Wavelog");
+        client = m_cloudlogClient = new CloudlogClient(this);
+        break;
     }
 
     auto *layout = new QVBoxLayout(this);
@@ -147,7 +156,16 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
 
     // My grid, from the Station page, shown only when set. A malformed one is shown as not sent
     // rather than sent: WRL would refuse the whole contact over it.
-    m_myGrid = RadioSettings::instance()->gridSquare().trimmed();
+    // Cloudlog takes the call and grid from the station location, so that is shown instead.
+    if (m_cloudlogClient) {
+        m_stationLabel = readOut(QString());
+        addRow("Station", m_stationLabel);
+        showStation();
+        connect(RadioSettings::instance(), &RadioSettings::externalLoggerSettingsChanged, this,
+                &LogDialog::showStation);
+    } else {
+        m_myGrid = RadioSettings::instance()->gridSquare().trimmed();
+    }
     if (!m_myGrid.isEmpty()) {
         addRow("My Grid", readOut(ExternalLog::isValidGrid(m_myGrid)
                                       ? m_myGrid
@@ -165,7 +183,7 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
     auto *logbookField = new QWidget(this);
     auto *logbookLayout = new QHBoxLayout(logbookField);
     logbookLayout->setContentsMargins(0, 0, 0, 0);
-    if (!isQrz) { // a QRZ key opens one logbook, so there is none to choose
+    if (m_wrlClient) { // a QRZ key opens one logbook, and Cloudlog's station is chosen in Options
         m_logbookCombo = new QComboBox(this);
         m_logbookCombo->setStyleSheet(K4Styles::Dialog::comboBox());
         // A long logbook name must not widen the dialog and push the buttons about.
@@ -187,7 +205,7 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
         logbookLayout->addWidget(button);
     }
     m_submitBtn->setDefault(true);
-    addRow(isQrz ? QString() : QStringLiteral("Logbook"), logbookField);
+    addRow(m_logbookCombo ? QStringLiteral("Logbook") : QString(), logbookField);
 
     // Takes no room until there is something to say (see showStatus).
     m_statusLabel = new QLabel(this);
@@ -202,8 +220,6 @@ LogDialog::LogDialog(RadioState *radioState, const QString &rememberedDataMode, 
     connect(m_callEdit, &QLineEdit::returnPressed, this, &LogDialog::onSubmit);
     connect(m_callEdit, &QLineEdit::textEdited, this, &LogDialog::dismissLogged);
     m_callEdit->installEventFilter(this); // a click here puts away "(logged)"
-    ExternalLogClient *client =
-        isQrz ? static_cast<ExternalLogClient *>(m_qrzClient) : static_cast<ExternalLogClient *>(m_wrlClient);
     connect(client, &ExternalLogClient::submitted, this, &LogDialog::onSubmitted);
 
     // Everything that can change the frequency, band or mode this dialog reads (VFO A or B by
@@ -252,7 +268,7 @@ LogDialog::Reading LogDialog::readingFromRadio() const {
     else if (r.band.isEmpty())
         r.blocker = QStringLiteral("%1 MHz is not in a band %2 recognises.")
                         .arg(r.freqHz / 1.0e6, 0, 'f', 6)
-                        .arg(m_service == ExternalLog::Service::Qrz ? "QRZ" : "WRL");
+                        .arg(ExternalLog::serviceName(m_service));
     else if (!r.operatorPicksMode && r.modeText.isEmpty())
         r.blocker = QStringLiteral("The radio has not reported a mode that can be logged.");
     return r;
@@ -291,6 +307,11 @@ void LogDialog::showTime() {
     else if (m_showLogged)
         marker = QStringLiteral("<span style=\"color:%1\">(logged)</span>").arg(K4Styles::Colors::StatusGreen);
     m_utcLabel->setText(QStringLiteral("%1&nbsp;&nbsp;&nbsp;%2").arg(m_utc.toString("yyyy-MM-dd HH:mm:ss"), marker));
+}
+
+void LogDialog::showStation() {
+    const QString name = RadioSettings::instance()->cloudlogStationName();
+    m_stationLabel->setText(name.isEmpty() ? QStringLiteral("--") : name);
 }
 
 void LogDialog::showRadioStatus() {
@@ -386,10 +407,19 @@ void LogDialog::onSubmit() {
     setSending(true);
     showStatus(QString(), K4Styles::Dialog::StatusIdle);
     showTime(); // "(sending)", the time stopped at what is being sent
-    if (m_qrzClient) {
-        m_qrzClient->submit(RadioSettings::instance()->qrzApiKey(), contact);
-    } else {
-        m_wrlClient->submit(RadioSettings::instance()->wrlApiKey(), m_logbookCombo->currentData().toString(), contact);
+    const RadioSettings *settings = RadioSettings::instance();
+    switch (m_service) {
+    case ExternalLog::Service::Wrl:
+        m_wrlClient->submit(settings->wrlApiKey(), m_logbookCombo->currentData().toString(), contact);
+        break;
+    case ExternalLog::Service::Qrz:
+        m_qrzClient->submit(settings->qrzApiKey(), contact);
+        break;
+    case ExternalLog::Service::Cloudlog:
+        m_cloudlogClient->submit(
+            {settings->cloudlogAddress(), settings->cloudlogAllowHttp(), settings->cloudlogApiKey()},
+            settings->cloudlogStationId(), contact);
+        break;
     }
 }
 

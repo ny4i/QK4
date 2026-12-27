@@ -103,6 +103,7 @@ private slots:
         QTest::newRow("Display") << 1;
         QTest::newRow("DX Cluster") << 2;
         QTest::newRow("External Loggers") << 3;
+        QTest::newRow("External Loggers, Cloudlog") << 4;
     }
 
     void pagesFitTheNarrowestDialog() {
@@ -115,8 +116,11 @@ private slots:
             page = new DisplayPage();
         else if (which == 2)
             page = new DxClusterPage(&controller);
-        else
+        else {
+            RadioSettings::instance()->setActiveExternalLogger(which == 4 ? ExternalLog::Service::Cloudlog
+                                                                          : ExternalLog::Service::Wrl);
             page = new ExternalLoggersPage();
+        }
 
         std::unique_ptr<QScrollArea> scroll(OptionsPageLayout::wrapInScrollArea(page, nullptr));
         scroll->resize(narrowestPageWidth(), D::OptionsDialogMinHeight);

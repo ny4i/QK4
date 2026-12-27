@@ -27,7 +27,7 @@ class TestQrzProtocol : public QObject {
 private slots:
     // --- what is sent ------------------------------------------------------------------------
     void adifCarriesTheContact() {
-        const QString adif = Qrz::adifRecord(sampleContact());
+        const QString adif = adifRecord(sampleContact());
         QVERIFY(adif.contains("<CALL:4>W1AW"));
         QVERIFY(adif.contains("<QSO_DATE:8>20260805"));
         QVERIFY(adif.contains("<TIME_ON:6>143512"));
@@ -44,7 +44,7 @@ private slots:
         Contact c = sampleContact();
         c.myGrid = "not a grid";
         c.note.clear();
-        const QString adif = Qrz::adifRecord(c);
+        const QString adif = adifRecord(c);
         QVERIFY(!adif.contains("MY_GRIDSQUARE"));
         QVERIFY(!adif.contains("COMMENT"));
     }
@@ -52,11 +52,11 @@ private slots:
     void adifMovesPskAndJs8ToTheirParentMode() {
         Contact c = sampleContact();
         c.mode = "js8";
-        QVERIFY(Qrz::adifRecord(c).contains("<MODE:4>MFSK"));
-        QVERIFY(Qrz::adifRecord(c).contains("<SUBMODE:3>JS8"));
+        QVERIFY(adifRecord(c).contains("<MODE:4>MFSK"));
+        QVERIFY(adifRecord(c).contains("<SUBMODE:3>JS8"));
         c.mode = "PSK31";
-        QVERIFY(Qrz::adifRecord(c).contains("<MODE:3>PSK"));
-        QVERIFY(Qrz::adifRecord(c).contains("<SUBMODE:5>PSK31"));
+        QVERIFY(adifRecord(c).contains("<MODE:3>PSK"));
+        QVERIFY(adifRecord(c).contains("<SUBMODE:5>PSK31"));
     }
 
     void theKeyAndAdifAreFormEncoded() {

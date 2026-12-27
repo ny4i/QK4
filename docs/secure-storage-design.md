@@ -204,8 +204,8 @@ underneath. `docs/wrl-qrz-logging.md` doesn't need a new section for this.
   (`QKeychain::ReadPasswordJob`/`WritePasswordJob`/`DeletePasswordJob`, wrapped in a local
   `QEventLoop` per call, QLog's pattern) and the production `defaultSecureStore()`. Built
   into the app target only.
-- `src/settings/securestore_test_stub.cpp` — a `defaultSecureStore()` stub that is never
-  actually reached (every test installs a `FakeSecureStore` first); exists purely so the
+- `src/settings/securestore_test_stub.cpp` — a `defaultSecureStore()` that returns an
+  in-memory `FakeSecureStore`, so no test can reach a real keychain; it exists so the
   test binaries never need to build or link QtKeychain, matching this codebase's existing
   `QK4_TESTS_ONLY` rule that the weekly ThreadSanitizer job needs just qtbase.
 - `RadioSettings::wrlApiKey()`/`qrzApiKey()`/`setWrlApiKey()`/`setQrzApiKey()` now go

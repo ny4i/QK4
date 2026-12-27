@@ -11,10 +11,6 @@ namespace {
 const QString kService = QStringLiteral("QRZ");
 constexpr int kUserAgentMax = 127;
 
-QString adifField(const char *name, const QString &value) {
-    return QStringLiteral("<%1:%2>%3").arg(QLatin1String(name)).arg(value.toUtf8().size()).arg(value);
-}
-
 // True for a LOGID that is a positive decimal number.
 bool isPositiveNumber(const QString &text) {
     bool ok = false;
@@ -50,40 +46,6 @@ QString userAgent(const QString &call, const QString &version) {
     if (!call.trimmed().isEmpty())
         agent += QStringLiteral(" (") + call.trimmed() + QLatin1Char(')');
     return agent.left(kUserAgentMax);
-}
-
-QString adifRecord(const Contact &contact) {
-    QString mode = contact.mode.trimmed().toUpper();
-    QString submode;
-    // ADIF has no PSK31 or JS8 mode: they are submodes of PSK and MFSK.
-    if (mode == QLatin1String("PSK31") || mode == QLatin1String("PSK63")) {
-        submode = mode;
-        mode = QStringLiteral("PSK");
-    } else if (mode == QLatin1String("JS8")) {
-        submode = mode;
-        mode = QStringLiteral("MFSK");
-    }
-    const QDateTime utc = contact.utc.toUTC();
-    QString record = adifField("CALL", contact.call.trimmed().toUpper());
-    record += adifField("QSO_DATE", utc.toString(QStringLiteral("yyyyMMdd")));
-    record += adifField("TIME_ON", utc.toString(QStringLiteral("HHmmss")));
-    record += adifField("BAND", contact.band);
-    record += adifField("FREQ", QString::number(static_cast<double>(contact.freqHz) / 1.0e6, 'f', 6));
-    record += adifField("MODE", mode);
-    if (!submode.isEmpty())
-        record += adifField("SUBMODE", submode);
-    const QString station = contact.stationCall.trimmed().toUpper();
-    if (!station.isEmpty())
-        record += adifField("STATION_CALLSIGN", station);
-    const QString grid = contact.myGrid.trimmed().toUpper();
-    if (isValidGrid(grid))
-        record += adifField("MY_GRIDSQUARE", grid);
-    // A line break would end the field early in some ADIF readers; the note is one line there.
-    const QString note = contact.note.trimmed().simplified();
-    if (!note.isEmpty())
-        record += adifField("COMMENT", note);
-    record += adifField("PROGRAMID", QString::fromLatin1(kProgramId));
-    return record + QStringLiteral("<EOR>");
 }
 
 QByteArray formBody(const QString &apiKey, const QString &action, const QString &adif) {

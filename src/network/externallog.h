@@ -5,8 +5,8 @@
 #include <QString>
 
 /**
- * @brief What every external logger (World Radio League, QRZ Logbook) shares: the contact the
- *        operator logs, the outcome of sending it, and the rules both services apply the same way.
+ * @brief What every external logger (World Radio League, QRZ Logbook, Cloudlog / Wavelog) shares:
+ *        the contact the operator logs, the outcome of sending it, and the rules they apply alike.
  *        QtCore only, so it is unit-tested with the protocol files (tests/test_wrlprotocol.cpp).
  *
  * Exactly one service is active at a time (RadioSettings::activeExternalLogger()); QK4 keeps no
@@ -14,7 +14,10 @@
  */
 namespace ExternalLog {
 
-enum class Service { Wrl, Qrz };
+enum class Service { Wrl, Qrz, Cloudlog }; // Cloudlog is Wavelog too: one API
+
+/// As messages to the operator name it: "WRL", "QRZ", "Cloudlog/Wavelog".
+QString serviceName(Service service);
 
 /// Sent as the program id: WRL's `programId` and the ADIF PROGRAMID.
 constexpr const char *kProgramId = "QK4";
@@ -38,6 +41,11 @@ bool isValidGrid(const QString &grid);
 /// Why @p contact cannot be sent (operator-readable), or an empty string when it can: no call, no
 /// frequency, no band, no mode, no time. @p serviceName is shown in the band message.
 QString problem(const Contact &contact, const QString &serviceName);
+
+/// The contact as one ADIF record, ending in <EOR>. Mode, band, frequency, UTC date and time are
+/// always present; the station call, grid and comment only when the contact has them. Modes that
+/// ADIF names as a submode (PSK31, PSK63, JS8) are sent as their ADIF mode plus SUBMODE.
+QString adifRecord(const Contact &contact);
 
 /// What happened to a contact, from the operator's side.
 enum class Outcome {

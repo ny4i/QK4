@@ -233,6 +233,43 @@ private slots:
         QVERIFY(!m_fakeSecureStore->raw().contains(QStringLiteral("wrl-api-key")));
     }
 
+    void cloudlogIsReadyOnlyWhenEverythingIsSet() {
+        RadioSettings *s = RadioSettings::instance();
+        s->setActiveExternalLogger(ExternalLog::Service::Cloudlog);
+        QVERIFY(s->activeExternalLogger() == ExternalLog::Service::Cloudlog);
+        QVERIFY(!s->cloudlogAllowHttp());
+        s->setCloudlogEnabled(true);
+        s->setCloudlogAddress(QStringLiteral(" https://log.example.com "));
+        s->setCloudlogApiKey(QStringLiteral("cloudlog-secret"));
+        QVERIFY(!s->externalLoggerReady()); // no station yet
+        s->setCloudlogStation(QStringLiteral("2"), QStringLiteral("Home"));
+        QVERIFY(s->externalLoggerReady());
+        QCOMPARE(s->cloudlogAddress(), QStringLiteral("https://log.example.com"));
+        QCOMPARE(m_fakeSecureStore->raw().value(QStringLiteral("cloudlog-api-key")), QStringLiteral("cloudlog-secret"));
+
+        // The key itself never reaches the settings file.
+        QFile file(
+            QSettings(QSettings::defaultFormat(), QSettings::UserScope, QStringLiteral("QK4"), QStringLiteral("QK4"))
+                .fileName());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray saved = file.readAll();
+        QVERIFY(saved.contains("log.example.com"));
+        QVERIFY(!saved.contains("cloudlog-secret"));
+    }
+
+    void anotherCloudlogServerOrKeyForgetsTheStation() {
+        RadioSettings *s = RadioSettings::instance();
+        s->setCloudlogStation(QStringLiteral("2"), QStringLiteral("Home"));
+        s->setCloudlogAddress(QStringLiteral("https://other.example.com"));
+        QCOMPARE(s->cloudlogStationId(), QString());
+        s->setCloudlogStation(QStringLiteral("2"), QStringLiteral("Home"));
+        s->setCloudlogApiKey(QStringLiteral("other-secret"));
+        QCOMPARE(s->cloudlogStationId(), QString());
+        QCOMPARE(s->cloudlogStationName(), QString());
+        s->setCloudlogApiKey(QString());
+        s->setActiveExternalLogger(ExternalLog::Service::Wrl);
+    }
+
     void cleanupTestCase() {
         // The guarantee this suite owes the machine it runs on.
         const QFileInfo after(m_realPath);
