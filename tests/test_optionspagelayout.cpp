@@ -4,6 +4,9 @@
 // Runs offscreen against a sandboxed settings file; it never reads or writes the real preferences.
 
 #include "controllers/dxclustercontroller.h"
+#include "network/cloudlogclient.h"
+#include "network/qrzclient.h"
+#include "network/wrlclient.h"
 #include "settings/radiosettings.h"
 #include "ui/pages/displaypage.h"
 #include "ui/pages/dxclusterpage.h"
@@ -132,6 +135,50 @@ private slots:
                                 .arg(page->minimumSizeHint().width())
                                 .arg(narrowestPageWidth())));
         QVERIFY(page->width() <= scroll->viewport()->width());
+    }
+
+    void loggerTextsAreShownWhole_data() {
+        QTest::addColumn<int>("service");
+        QTest::addColumn<QString>("message");
+        const QString shortText = "API key accepted. 2 station location(s) available.";
+        const QString longText = shortText + " " + shortText + " " + shortText;
+        for (auto service : {ExternalLog::Service::Wrl, ExternalLog::Service::Qrz, ExternalLog::Service::Cloudlog}) {
+            const QByteArray name = ExternalLog::serviceName(service).toUtf8();
+            QTest::newRow((name + " short").constData()) << int(service) << shortText;
+            QTest::newRow((name + " long").constData()) << int(service) << longText;
+        }
+    }
+
+    // A row given less height than its wrapped text needs cuts the text off.
+    void loggerTextsAreShownWhole() {
+        QFETCH(int, service);
+        QFETCH(QString, message);
+        RadioSettings::instance()->setActiveExternalLogger(static_cast<ExternalLog::Service>(service));
+        auto *page = new ExternalLoggersPage();
+        std::unique_ptr<QScrollArea> scroll(OptionsPageLayout::wrapInScrollArea(page, nullptr));
+        for (int width : {narrowestPageWidth(), 800 - D::TabListWidth, 1200}) {
+            scroll->resize(width, D::OptionsDialogMinHeight);
+            scroll->show();
+            QVERIFY(QTest::qWaitForWindowExposed(scroll.get()));
+            emit page->findChild<WrlClient *>()->validated(false, message, {});
+            emit page->findChild<QrzClient *>()->validated(false, message);
+            emit page->findChild<CloudlogClient *>()->validated(false, message, {});
+            QApplication::processEvents();
+            bool found = false;
+            for (const QLabel *label : page->findChildren<QLabel *>()) {
+                if (!label->isVisible() || !label->wordWrap())
+                    continue;
+                found = found || label->text() == message;
+                const int needed = label->heightForWidth(label->width());
+                QVERIFY2(label->height() >= needed, qPrintable(QString("at %1 px, %2 of %3 px high: %4")
+                                                                   .arg(width)
+                                                                   .arg(label->height())
+                                                                   .arg(needed)
+                                                                   .arg(label->text())));
+                QVERIFY(label->mapTo(page, QPoint(label->width(), 0)).x() <= scroll->viewport()->width());
+            }
+            QVERIFY(found);
+        }
     }
 
     void overflowIsDetected() {

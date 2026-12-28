@@ -23,6 +23,20 @@
 namespace {
 const QString kDefaultLogbookText = QStringLiteral("Account default");
 const QString kNoStationText = QStringLiteral("Choose a station location");
+
+// WHY not capped at the width of the fields above it: QFormLayout sets the row's height from the
+// column's width and ignores a field's maximum, so a capped label wrapped into more lines than the row
+// had and was cut off. Expanding, as helpText() is, or a wrapped label takes a narrow width; editing the
+// existing policy keeps the height-for-width that wrapping set.
+QLabel *statusText(QWidget *parent) {
+    auto *label = new QLabel(parent);
+    label->setStyleSheet(K4Styles::Dialog::statusLabelByState());
+    label->setWordWrap(true);
+    QSizePolicy policy = label->sizePolicy();
+    policy.setHorizontalPolicy(QSizePolicy::Expanding);
+    label->setSizePolicy(policy);
+    return label;
+}
 } // namespace
 
 ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
@@ -88,17 +102,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     m_validateBtn->setCursor(Qt::PointingHandCursor);
     form->addRow(QString(), m_validateBtn);
 
-    m_statusLabel = new QLabel(this);
-    m_statusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
-    m_statusLabel->setWordWrap(true);
-    // WHY: a wrapped label prefers a narrow width, and in this form a Preferred field stays there, so
-    // "API key accepted. N logbook(s) available." broke into lines the row did not grow to hold (seen
-    // on macOS). Expanding takes the field column as helpText() does; editing the existing policy
-    // keeps the height-for-width that wrapping set, which capWidth()'s setSizePolicy(h, v) would drop.
-    QSizePolicy statusPolicy = m_statusLabel->sizePolicy();
-    statusPolicy.setHorizontalPolicy(QSizePolicy::Expanding);
-    m_statusLabel->setSizePolicy(statusPolicy);
-    m_statusLabel->setMaximumWidth(D::OptionsFieldMaxWidth);
+    m_statusLabel = statusText(this);
     OptionsPageLayout::addRow(form, this, "Status", m_statusLabel);
     setStatus(m_statusLabel, settings->wrlApiKey().isEmpty() ? "No API key" : "Not checked",
               K4Styles::Dialog::StatusIdle);
@@ -180,9 +184,7 @@ void ExternalLoggersPage::buildQrzFrame(QVBoxLayout *layout) {
     m_qrzValidateBtn->setCursor(Qt::PointingHandCursor);
     form->addRow(QString(), m_qrzValidateBtn);
 
-    m_qrzStatusLabel = new QLabel(this);
-    m_qrzStatusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
-    m_qrzStatusLabel->setWordWrap(true);
+    m_qrzStatusLabel = statusText(this);
     OptionsPageLayout::addRow(form, this, "Status", m_qrzStatusLabel);
     setStatus(m_qrzStatusLabel, settings->qrzApiKey().isEmpty() ? "No API key" : "Not checked",
               K4Styles::Dialog::StatusIdle);
@@ -266,14 +268,7 @@ void ExternalLoggersPage::buildCloudlogFrame(QVBoxLayout *layout) {
     m_cloudlogValidateBtn->setCursor(Qt::PointingHandCursor);
     form->addRow(QString(), m_cloudlogValidateBtn);
 
-    m_cloudlogStatusLabel = new QLabel(this);
-    m_cloudlogStatusLabel->setStyleSheet(K4Styles::Dialog::statusLabelByState());
-    m_cloudlogStatusLabel->setWordWrap(true);
-    // Expanding, as the WRL status label is, so a long message uses the whole field column.
-    QSizePolicy statusPolicy = m_cloudlogStatusLabel->sizePolicy();
-    statusPolicy.setHorizontalPolicy(QSizePolicy::Expanding);
-    m_cloudlogStatusLabel->setSizePolicy(statusPolicy);
-    m_cloudlogStatusLabel->setMaximumWidth(D::OptionsFieldMaxWidth);
+    m_cloudlogStatusLabel = statusText(this);
     OptionsPageLayout::addRow(form, this, "Status", m_cloudlogStatusLabel);
     setStatus(m_cloudlogStatusLabel, settings->cloudlogApiKey().isEmpty() ? "No API key" : "Not checked",
               K4Styles::Dialog::StatusIdle);
