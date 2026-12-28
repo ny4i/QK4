@@ -44,6 +44,10 @@ QString addressProblem(const QString &address, bool allowHttp);
 QUrl qsoUrl(const QString &address);
 QUrl stationInfoUrl(const QString &address, const QString &apiKey);
 
+/// The site itself, for the operator's browser: the host (and port) of @p address, without any path.
+/// Empty when the address cannot be used. Plain http:// is fine here, since no key is sent.
+QUrl siteUrl(const QString &address);
+
 /// The JSON body of a new contact. The station call and grid are left out on purpose: both servers
 /// take them from the station location, and refuse the contact if ours differ from it (Cloudlog the
 /// call, Wavelog the call or the grid).

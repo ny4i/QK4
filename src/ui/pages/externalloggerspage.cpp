@@ -15,6 +15,7 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QButtonGroup>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -119,6 +120,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     buildQrzFrame(layout);
     buildCloudlogFrame(layout);
     layout->addStretch();
+    m_siteLink = OptionsPageLayout::addLink(layout, this);
     showLogger(active);
 
     connect(group, &QButtonGroup::idToggled, this, [this](int id, bool on) {
@@ -210,6 +212,23 @@ void ExternalLoggersPage::showLogger(ExternalLog::Service service) {
     for (const auto &[frame, owner] : frames)
         if (owner == service)
             frame->show();
+    showSiteLink(service);
+}
+
+void ExternalLoggersPage::showSiteLink(ExternalLog::Service service) {
+    QUrl url;
+    switch (service) {
+    case ExternalLog::Service::Wrl:
+        url = QUrl(QStringLiteral("https://worldradioleague.com/"));
+        break;
+    case ExternalLog::Service::Qrz:
+        url = QUrl(QStringLiteral("https://www.qrz.com/"));
+        break;
+    case ExternalLog::Service::Cloudlog: // the operator's own server; no link until it is entered
+        url = Cloudlog::siteUrl(RadioSettings::instance()->cloudlogAddress());
+        break;
+    }
+    OptionsPageLayout::setLink(m_siteLink, url);
 }
 
 void ExternalLoggersPage::buildCloudlogFrame(QVBoxLayout *layout) {
@@ -306,6 +325,7 @@ void ExternalLoggersPage::commitCloudlogServer() {
     settings->setCloudlogApiKey(m_cloudlogKeyEdit->text());
     if (settings->cloudlogAddress() == addressBefore && settings->cloudlogApiKey() == keyBefore)
         return;
+    showSiteLink(ExternalLog::Service::Cloudlog);
     // Another server or account: the station choice was forgotten and nothing is checked yet.
     showCloudlogStations({});
     setStatus(m_cloudlogStatusLabel, settings->cloudlogApiKey().isEmpty() ? "No API key" : "Not checked",

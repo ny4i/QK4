@@ -97,6 +97,12 @@ Things to know:
   Cloudlog fills in 59, even for CW.
 - **Changing the address or the key forgets the station.** Validate and choose again.
 
+## The link at the bottom of the page
+
+Each logger's settings end with a link that opens its web site in your browser. For Cloudlog /
+Wavelog it is your own server (the host part of the address, without the path), so it appears
+once you have entered a usable address.
+
 ## Where your API keys are kept
 
 QK4 keeps the keys for all three services in your computer's own credential store: Keychain

@@ -31,6 +31,15 @@ class TestCloudlogProtocol : public QObject {
 
 private slots:
     // --- the address -------------------------------------------------------------------------
+    void siteLinkIsTheHostAlone() {
+        QCOMPARE(Cloudlog::siteUrl(" https://log.example.com/index.php/api/v2/ "), QUrl("https://log.example.com/"));
+        QCOMPARE(Cloudlog::siteUrl("https://log.example.com"), QUrl("https://log.example.com/"));
+        QCOMPARE(Cloudlog::siteUrl("http://192.0.2.5:8086/log/"), QUrl("http://192.0.2.5:8086/"));
+        for (const char *bad :
+             {"", "log.example.com", "file:///etc/hosts", "javascript:alert(1)", "https://user:secret@log.example.com"})
+            QVERIFY2(Cloudlog::siteUrl(bad).isEmpty(), bad);
+    }
+
     void addressesAreCheckedBeforeAnythingIsSent_data() {
         QTest::addColumn<QString>("address");
         QTest::addColumn<bool>("allowHttp");

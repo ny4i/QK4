@@ -125,6 +125,14 @@ QString addressProblem(const QString &address, bool allowHttp) {
     return QString();
 }
 
+QUrl siteUrl(const QString &address) {
+    if (!addressProblem(address, true).isEmpty())
+        return QUrl();
+    QUrl url(tidied(address), QUrl::StrictMode);
+    url.setPath(QStringLiteral("/"));
+    return url;
+}
+
 QUrl qsoUrl(const QString &address) {
     return QUrl(tidied(address) + QStringLiteral("/api/qso"), QUrl::StrictMode);
 }

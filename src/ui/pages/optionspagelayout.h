@@ -9,6 +9,7 @@ class QLabel;
 class QListWidget;
 class QScrollArea;
 class QSlider;
+class QUrl;
 class QVBoxLayout;
 class QWidget;
 
@@ -50,6 +51,12 @@ QLabel *addRow(QFormLayout *form, QWidget *page, const QString &label, QWidget *
 /// Wrapped help text (Body role, italic, secondary).
 QLabel *helpText(const QString &text, QWidget *parent);
 QLabel *addHelp(QVBoxLayout *layout, QWidget *page, const QString &text);
+
+/// A centered web link that opens in the operator's browser. Set its address with setLink().
+QLabel *addLink(QVBoxLayout *layout, QWidget *page);
+
+/// Shows @p url on a label made by addLink(), shortened to OptionsFieldMaxWidth; an empty one hides it.
+void setLink(QLabel *label, const QUrl &url);
 
 /// Slider readout, wide enough for "1000 ms" so the slider does not move as the value changes.
 QLabel *sliderValue(const QString &text, QWidget *parent);

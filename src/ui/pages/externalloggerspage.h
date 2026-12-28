@@ -42,6 +42,7 @@ public:
 private:
     void commitApiKey();
     void showLogger(ExternalLog::Service service); // its frame, and only its frame
+    void showSiteLink(ExternalLog::Service service);
     void buildQrzFrame(QVBoxLayout *layout);
     void buildCloudlogFrame(QVBoxLayout *layout);
     void commitCloudlogServer(); // address and key
@@ -59,6 +60,7 @@ private:
     WrlClient *m_client = nullptr;
     QrzClient *m_qrzClient = nullptr;
     CloudlogClient *m_cloudlogClient = nullptr;
+    QLabel *m_siteLink = nullptr; // the active logger's web site, at the foot of the page
     QWidget *m_wrlFrame = nullptr;
     QWidget *m_qrzFrame = nullptr;
     QWidget *m_cloudlogFrame = nullptr;

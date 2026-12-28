@@ -18,9 +18,11 @@
 #include <QComboBox>
 #include <QEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPaintEvent>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -189,6 +191,48 @@ private slots:
             }
             QVERIFY(found);
         }
+    }
+
+    void loggerSiteLinkFollowsTheActiveLogger() {
+        RadioSettings *settings = RadioSettings::instance();
+        settings->setCloudlogAddress(QString());
+        settings->setActiveExternalLogger(ExternalLog::Service::Wrl);
+        auto *page = new ExternalLoggersPage();
+        std::unique_ptr<QScrollArea> scroll(OptionsPageLayout::wrapInScrollArea(page, nullptr));
+        scroll->resize(narrowestPageWidth(), D::OptionsDialogMinHeight);
+        scroll->show();
+        QVERIFY(QTest::qWaitForWindowExposed(scroll.get()));
+
+        QLabel *link = nullptr;
+        for (QLabel *label : page->findChildren<QLabel *>())
+            if (label->openExternalLinks())
+                link = label;
+        QVERIFY(link);
+        const auto choose = [page](const QString &text) {
+            for (QPushButton *button : page->findChildren<QPushButton *>())
+                if (button->text() == text)
+                    button->click();
+        };
+        QVERIFY(link->isVisible());
+        QVERIFY(link->text().contains("href=\"https://worldradioleague.com/\""));
+        choose("QRZ Logbook");
+        QVERIFY(link->isVisible());
+        QVERIFY(link->text().contains("href=\"https://www.qrz.com/\""));
+        choose("Cloudlog / Wavelog");
+        QVERIFY(!link->isVisible()); // no server entered yet
+
+        QLineEdit *address = nullptr;
+        for (QLineEdit *edit : page->findChildren<QLineEdit *>())
+            if (edit->placeholderText() == "https://log.example.com")
+                address = edit;
+        QVERIFY(address);
+        const QString longAddress = "https://" + QString("a-long-server-name.").repeated(10) + "example.com/";
+        address->setText(longAddress + "index.php/api");
+        emit address->editingFinished();
+        QVERIFY(link->isVisible());
+        QVERIFY(link->text().contains("href=\"" + longAddress + "\""));
+        QVERIFY(page->minimumSizeHint().width() <= narrowestPageWidth());
+        settings->setCloudlogAddress(QString());
     }
 
     void overflowIsDetected() {

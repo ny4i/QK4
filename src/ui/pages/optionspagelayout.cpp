@@ -9,6 +9,7 @@
 #include <QListWidget>
 #include <QScrollArea>
 #include <QSlider>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace OptionsPageLayout {
@@ -145,6 +146,31 @@ QLabel *addHelp(QVBoxLayout *layout, QWidget *page, const QString &text) {
     auto *label = helpText(text, page);
     layout->addWidget(label);
     return label;
+}
+
+QLabel *addLink(QVBoxLayout *layout, QWidget *page) {
+    auto *label = new QLabel(page);
+    label->setStyleSheet(K4Styles::Dialog::labelText(K4Styles::Colors::AccentAmber, D::FontSizeReadout));
+    label->setTextFormat(Qt::RichText);
+    label->setTextInteractionFlags(Qt::TextBrowserInteraction); // mouse and keyboard
+    label->setOpenExternalLinks(true);
+    label->hide();
+    layout->addWidget(label, 0, Qt::AlignHCenter);
+    return label;
+}
+
+void setLink(QLabel *label, const QUrl &url) {
+    const QString address = url.toString(QUrl::FullyEncoded);
+    // WHY shortened: an address has no spaces to wrap at, so a long one would widen the page.
+    label->ensurePolished();
+    const QString shown = label->fontMetrics().elidedText(address, Qt::ElideMiddle, D::OptionsFieldMaxWidth);
+    // The color is given here because a link otherwise takes the palette's, a dark blue on this background.
+    // Not underlined: at this size the line hides the tail of the "q" and qrz.com reads as arz.com.
+    label->setText(
+        QStringLiteral("<a href=\"%1\" style=\"color: %2; text-decoration: none;\">%3</a>")
+            .arg(address.toHtmlEscaped(), QLatin1String(K4Styles::Colors::AccentAmber), shown.toHtmlEscaped()));
+    label->setToolTip(address.toHtmlEscaped());
+    label->setVisible(!url.isEmpty());
 }
 
 QLabel *sliderValue(const QString &text, QWidget *parent) {
