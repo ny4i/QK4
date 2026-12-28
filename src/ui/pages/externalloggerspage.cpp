@@ -219,10 +219,10 @@ void ExternalLoggersPage::showSiteLink(ExternalLog::Service service) {
     QUrl url;
     switch (service) {
     case ExternalLog::Service::Wrl:
-        url = QUrl(QStringLiteral("https://worldradioleague.com/"));
+        url = QUrl(QStringLiteral("https://app.worldradioleague.com"));
         break;
     case ExternalLog::Service::Qrz:
-        url = QUrl(QStringLiteral("https://www.qrz.com/"));
+        url = QUrl(QStringLiteral("https://logbook.qrz.com"));
         break;
     case ExternalLog::Service::Cloudlog: // the operator's own server; no link until it is entered
         url = Cloudlog::siteUrl(RadioSettings::instance()->cloudlogAddress());

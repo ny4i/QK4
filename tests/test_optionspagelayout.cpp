@@ -214,10 +214,10 @@ private slots:
                     button->click();
         };
         QVERIFY(link->isVisible());
-        QVERIFY(link->text().contains("href=\"https://worldradioleague.com/\""));
+        QVERIFY(link->text().contains("href=\"https://app.worldradioleague.com\""));
         choose("QRZ Logbook");
         QVERIFY(link->isVisible());
-        QVERIFY(link->text().contains("href=\"https://www.qrz.com/\""));
+        QVERIFY(link->text().contains("href=\"https://logbook.qrz.com\""));
         choose("Cloudlog / Wavelog");
         QVERIFY(!link->isVisible()); // no server entered yet
 
