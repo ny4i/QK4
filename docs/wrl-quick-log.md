@@ -119,7 +119,7 @@ contact: check WRL first. The API documents no idempotency key.
 ## Security
 
 - HTTPS only, redirects not followed (the bearer key must not be sent anywhere else).
-- The key is obfuscated, not encrypted, in the settings store (see `src/settings/README.md`), is
+- The key is kept in the OS credential store (see `docs/secure-storage-design.md`), is
   registered with `Logging::registerSecret()`, and is never put in a log line. Text WRL returns is
   dropped if it contains the key.
 - The `qk4.wrl` log category records the HTTP status and outcome of each request, nothing else.

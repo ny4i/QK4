@@ -43,9 +43,6 @@ submitted.
 
    ![External Loggers page, World Radio League tab, validated with 12 logbooks found](images/wrl-qrz-logging/external-loggers-wrl-validated.jpg)
 
-The API key is stored on this computer only lightly obfuscated, not encrypted — treat
-it like a password.
-
 ## Setting up QRZ Logbook
 
 1. Get your Logbook API key from QRZ:
@@ -83,7 +80,7 @@ else's). They share one API, so QK4 treats them the same.
 4. Enter the server's **Address** as your browser shows it, for example
    `https://log.example.com`. If Validate says there is no API at that address, add
    `/index.php` to the end.
-5. Paste the key into **API Key**. QK4 keeps it in your computer's credential store.
+5. Paste the key into **API Key**.
 6. Click **Validate**, then choose the **Station** (your server's *station location*) that
    contacts should be filed under. If there is only one, QK4 picks it for you.
 
@@ -99,6 +96,17 @@ Things to know:
 - **A signal report you leave blank is not sent.** Wavelog then leaves it blank too;
   Cloudlog fills in 59, even for CW.
 - **Changing the address or the key forgets the station.** Validate and choose again.
+
+## Where your API keys are kept
+
+QK4 keeps the keys for all three services in your computer's own credential store: Keychain
+on macOS, Credential Manager on Windows, and Secret Service (such as GNOME Keyring) on
+Linux. Treat a key like a password all the same.
+
+- **On a Mac**, macOS may ask for your password before QK4 can read a key. Click **Always
+  Allow**; **Allow** covers only that one time.
+- **If the credential store is not available**, for example on a Linux computer with no
+  keyring running, a key you enter works until you quit QK4 and must then be entered again.
 
 ## One at a time
 

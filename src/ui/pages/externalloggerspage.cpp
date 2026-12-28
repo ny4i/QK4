@@ -94,7 +94,7 @@ ExternalLoggersPage::ExternalLoggersPage(QWidget *parent) : QWidget(parent) {
     OptionsPageLayout::addRow(form, this, "API Key", m_apiKeyEdit);
     OptionsPageLayout::addFieldHelp(form, this,
                                     "Create it on worldradioleague.com under Integrations > Developer API. It is "
-                                    "stored on this computer only lightly obfuscated, not encrypted.");
+                                    "kept in this computer's credential store.");
 
     m_validateBtn = new QPushButton("Validate", this);
     m_validateBtn->setStyleSheet(K4Styles::Dialog::actionButtonSmall());
@@ -175,8 +175,8 @@ void ExternalLoggersPage::buildQrzFrame(QVBoxLayout *layout) {
     OptionsPageLayout::addRow(form, this, "API Key", m_qrzKeyEdit);
     OptionsPageLayout::addFieldHelp(form, this,
                                     "Find it on qrz.com in your logbook's Settings > API. A key belongs to one "
-                                    "logbook (your callsign's), so there is none to choose. It is stored on this "
-                                    "computer only lightly obfuscated, not encrypted.");
+                                    "logbook (your callsign's), so there is none to choose. It is kept in this "
+                                    "computer's credential store.");
 
     m_qrzValidateBtn = new QPushButton("Validate", this);
     m_qrzValidateBtn->setStyleSheet(K4Styles::Dialog::actionButtonSmall());

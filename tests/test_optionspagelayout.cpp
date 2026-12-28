@@ -163,7 +163,17 @@ private slots:
             emit page->findChild<WrlClient *>()->validated(false, message, {});
             emit page->findChild<QrzClient *>()->validated(false, message);
             emit page->findChild<CloudlogClient *>()->validated(false, message, {});
-            QApplication::processEvents();
+            // A changed text is laid out over several passes of the event loop; what counts is where
+            // the page ends up. A row that stays too short still fails below.
+            (void)QTest::qWaitFor(
+                [page] {
+                    for (const QLabel *label : page->findChildren<QLabel *>())
+                        if (label->isVisible() && label->wordWrap() &&
+                            label->height() < label->heightForWidth(label->width()))
+                            return false;
+                    return true;
+                },
+                1000);
             bool found = false;
             for (const QLabel *label : page->findChildren<QLabel *>()) {
                 if (!label->isVisible() || !label->wordWrap())
